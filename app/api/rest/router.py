@@ -53,6 +53,7 @@ from app.api.rest.schemas_shadow import ShadowTestConfigRequest, ShadowTestStati
 from app.api.rest.schemas_drift import DriftMetricsRequest, DriftStatusResponse
 from app.api.rest.schemas_versioning import ModelVersionRequest, ModelVersionResponse
 from app.api.rest.schemas_ensemble import EnsembleConfigRequest, EnsembleResultResponse
+from app.api.rest.schemas_batch import BatchClassifyRequest, BatchClassifyResponse
 from app.core.engine import ClassificationResult, NsfwEngine
 from app.core.metrics import (
     record_enforcement,
@@ -931,6 +932,45 @@ async def get_ensemble_stats(
     """Get ensemble statistics."""
     ensemble_engine = EnsembleEngine()
     return ensemble_engine.get_ensemble_statistics()
+
+
+@router.post("/classify/batch", response_model=BatchClassifyResponse, tags=["classify"])
+async def classify_batch(
+    payload: BatchClassifyRequest,
+    request: Request,
+    security: SecurityContext = Depends(get_security),
+    principal: Principal = Depends(require_permission(Permission.CLASSIFY)),
+) -> BatchClassifyResponse:
+    """Classify multiple images in a single request."""
+    results = []
+    successful = 0
+    failed = 0
+
+    for image_base64 in payload.images:
+        try:
+            request_id = request.headers.get("X-Request-ID", "")
+            raw = _decode_base64(image_base64)
+            result = await run_in_threadpool(
+                engine.classify,
+                raw,
+                media_type_from_name(payload.media_type),
+                request_id,
+                None,
+                None,
+                tenant_id=principal.tenant_id,
+            )
+            results.append(to_response(result))
+            successful += 1
+        except Exception as exc:
+            logger.exception("batch classification failed for one image")
+            failed += 1
+
+    return BatchClassifyResponse(
+        results=results,
+        total=len(payload.images),
+        successful=successful,
+        failed=failed
+    )
 
 
 @router.get("/", include_in_schema=False)
