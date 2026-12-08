@@ -1011,6 +1011,10 @@ def create_app(
         allow_headers=["*"],
     )
 
+    # SECURITY: Add security middleware (XSS, DNS validation, IP blocking)
+    from app.api.rest.middleware import SecurityMiddleware
+    app.add_middleware(SecurityMiddleware)
+
     # SECURITY: Add security headers middleware
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
