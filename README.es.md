@@ -712,9 +712,28 @@ black app/
 
 # Licencia
 
-MIT License
+## Licencia del Proyecto
 
-Ver archivo [LICENSE](LICENSE) para detalles.
+MIT License - ver archivo [LICENSE](LICENSE) para detalles.
+
+## Licencias de Código Abierto
+
+Todas las dependencias usan licencias permisivas (MIT, Apache-2.0, BSD-3-Clause).
+Ver [LICENSES.md](LICENSES.md) para documentación completa.
+
+## Avisos de Terceros
+
+Las licencias de dependencias de runtime y build están documentadas en
+[docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
+
+> ⚠️ **LEGAL_REVIEW_REQUIRED** antes de redistribución comercial — en particular
+el stack de medios opcional, los artefactos de modelos en `models_onnx/` y
+Grafana (AGPL-3.0).
+
+## Pesos de Modelos y Datasets
+
+Las licencias de pesos de modelos y datasets están documentadas por separado en
+[docs/MODEL_PROVENANCE.md](docs/MODEL_PROVENANCE.md).
 
 ---
 

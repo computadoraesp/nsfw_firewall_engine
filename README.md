@@ -712,9 +712,28 @@ black app/
 
 # License
 
-MIT License
+## Project License
 
-See [LICENSE](LICENSE) file for details.
+MIT License - see [LICENSE](LICENSE) file for details.
+
+## Open Source Licenses
+
+All dependencies use permissive licenses (MIT, Apache-2.0, BSD-3-Clause).
+See [LICENSES.md](LICENSES.md) for complete documentation.
+
+## Third-Party Notices
+
+Runtime and build-time dependency licenses are documented in
+[docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
+
+> ⚠️ **LEGAL_REVIEW_REQUIRED** before commercial redistribution — in particular
+the optional media stack, model artifacts under `models_onnx/`, and Grafana
+(AGPL-3.0).
+
+## Model Weights & Datasets
+
+Model weights and dataset licenses are documented separately in
+[docs/MODEL_PROVENANCE.md](docs/MODEL_PROVENANCE.md).
 
 ---
 
