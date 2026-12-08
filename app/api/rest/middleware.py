@@ -11,6 +11,8 @@ from app.core.dns_security import validate_url_dns
 from app.core.crowdsec import is_ip_blocked, report_alert
 from app.core.ssrf_protection import validate_url_ssrf
 from app.core.model_extraction_protection import check_rate_limit, detect_extraction_attack
+from app.core.csrf_protection import validate_csrf_request
+from app.core.rce_protection import analyze_rce
 
 logger = logging.getLogger("nsfw_engine.api.rest.middleware")
 
@@ -90,6 +92,28 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 return JSONResponse(
                     status_code=400,
                     content={"error": "Invalid input", "reason": "XSS detected"}
+                )
+        
+        # CSRF validation for state-changing methods
+        if request.method in ("POST", "PUT", "DELETE", "PATCH"):
+            is_valid_csrf, csrf_error = validate_csrf_request(request)
+            if not is_valid_csrf:
+                logger.warning(f"CSRF validation failed: {csrf_error}")
+                report_alert(client_ip, f"CSRF attempt: {csrf_error}", "csrf_protection", "medium")
+                return JSONResponse(
+                    status_code=403,
+                    content={"error": "CSRF validation failed", "reason": csrf_error}
+                )
+        
+        # RCE protection for query params and headers
+        for param, value in request.query_params.items():
+            rce_result = analyze_rce(value)
+            if not rce_result.is_safe:
+                logger.warning(f"RCE detected in param {param}: {rce_result.threats_detected}")
+                report_alert(client_ip, f"RCE attempt in {param}", "rce_protection", "critical")
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "Invalid input", "reason": "Potential code injection detected"}
                 )
         
         # Process request

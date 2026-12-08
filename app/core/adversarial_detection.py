@@ -23,7 +23,7 @@ class AdversarialResult:
 
 
 class AdversarialDetector:
-    """Detects adversarial examples in images."""
+    """Detects adversarial examples in images with advanced defenses."""
     
     def __init__(self):
         # Thresholds for detection
@@ -38,6 +38,16 @@ class AdversarialDetector:
         # Frequency analysis thresholds
         self.high_freq_threshold = 0.7
         self.low_freq_threshold = 0.3
+        
+        # Advanced defense parameters
+        self.jpeg_quality = 85  # JPEG compression quality
+        self.resize_factor = 0.9  # Resize factor for transformation
+        self.bit_depth_reduction = 4  # Reduce bit depth
+        self.random_crop_size = 200  # Random crop size
+        
+        # Ensemble defense
+        self.use_ensemble = True
+        self.ensemble_threshold = 0.6  # Threshold for ensemble detection
     
     def _calculate_noise_level(self, image_array: np.ndarray) -> float:
         """Calculate noise level in image."""
@@ -144,8 +154,111 @@ class AdversarialDetector:
             logger.error(f"Failed to preprocess image: {e}")
             return None
     
+    def _apply_input_transformations(self, image_array: np.ndarray) -> List[np.ndarray]:
+        """Apply various input transformations for ensemble defense."""
+        transformations = []
+        
+        # Original
+        transformations.append(image_array)
+        
+        # JPEG compression simulation
+        try:
+            # Convert to uint8 for JPEG simulation
+            img_uint8 = (image_array * 255).astype(np.uint8)
+            img_pil = Image.fromarray(img_uint8)
+            output = io.BytesIO()
+            img_pil.save(output, format='JPEG', quality=self.jpeg_quality)
+            output.seek(0)
+            img_compressed = Image.open(output)
+            img_array_compressed = np.array(img_compressed).astype(np.float32) / 255.0
+            transformations.append(img_array_compressed)
+        except Exception as e:
+            logger.debug(f"JPEG transformation failed: {e}")
+        
+        # Resize transformation
+        try:
+            h, w = image_array.shape[:2]
+            new_h, new_w = int(h * self.resize_factor), int(w * self.resize_factor)
+            img_resized = Image.fromarray((image_array * 255).astype(np.uint8)).resize((new_w, new_h))
+            img_array_resized = np.array(img_resized).astype(np.float32) / 255.0
+            # Resize back to original
+            img_array_resized = np.array(Image.fromarray((img_array_resized * 255).astype(np.uint8)).resize((w, h))).astype(np.float32) / 255.0
+            transformations.append(img_array_resized)
+        except Exception as e:
+            logger.debug(f"Resize transformation failed: {e}")
+        
+        # Bit depth reduction
+        try:
+            img_quantized = np.round(image_array * (2**self.bit_depth_reduction)) / (2**self.bit_depth_reduction)
+            transformations.append(img_quantized)
+        except Exception as e:
+            logger.debug(f"Bit depth transformation failed: {e}")
+        
+        # Random crop
+        try:
+            h, w = image_array.shape[:2]
+            if h > self.random_crop_size and w > self.random_crop_size:
+                start_h = np.random.randint(0, h - self.random_crop_size)
+                start_w = np.random.randint(0, w - self.random_crop_size)
+                crop = image_array[start_h:start_h+self.random_crop_size, start_w:start_w+self.random_crop_size]
+                # Resize back to original
+                img_crop = Image.fromarray((crop * 255).astype(np.uint8)).resize((w, h))
+                img_array_crop = np.array(img_crop).astype(np.float32) / 255.0
+                transformations.append(img_array_crop)
+        except Exception as e:
+            logger.debug(f"Random crop transformation failed: {e}")
+        
+        return transformations
+    
+    def _ensemble_detection(self, image_data: bytes) -> Tuple[bool, float, List[str]]:
+        """Ensemble detection using multiple transformations."""
+        image_array = self._preprocess_image(image_data)
+        if image_array is None:
+            return True, 1.0, ["preprocessing_failed"]
+        
+        # Apply transformations
+        transformations = self._apply_input_transformations(image_array)
+        
+        detection_results = []
+        all_anomalies = []
+        
+        # Run detection on each transformation
+        for i, transformed_array in enumerate(transformations):
+            # Calculate metrics for this transformation
+            noise_level = self._calculate_noise_level(transformed_array)
+            perturbation_score = self._calculate_perturbation_score(transformed_array)
+            anomalies = self._detect_frequency_anomalies(transformed_array)
+            
+            # Determine if this transformation detects adversarial
+            is_adversarial = False
+            confidence = 0.0
+            
+            if noise_level > self.noise_threshold:
+                is_adversarial = True
+                confidence += 0.3
+            
+            if perturbation_score > self.perturbation_threshold:
+                is_adversarial = True
+                confidence += 0.4
+            
+            if len(anomalies) > 2:
+                is_adversarial = True
+                confidence += 0.3
+            
+            detection_results.append((is_adversarial, confidence))
+            all_anomalies.extend(anomalies)
+        
+        # Ensemble decision
+        adversarial_count = sum(1 for is_adv, _ in detection_results if is_adv)
+        avg_confidence = sum(conf for _, conf in detection_results) / len(detection_results)
+        
+        # If majority of transformations detect adversarial
+        is_adversarial = adversarial_count > len(detection_results) * 0.5
+        
+        return is_adversarial, avg_confidence, list(set(all_anomalies))
+    
     def detect_adversarial(self, image_data: bytes) -> AdversarialResult:
-        """Detect if image is an adversarial example."""
+        """Detect if image is an adversarial example with ensemble defense."""
         result = AdversarialResult(
             is_adversarial=False,
             confidence=0.0,
@@ -154,45 +267,49 @@ class AdversarialDetector:
             anomalies_detected=[]
         )
         
-        # Preprocess image
-        image_array = self._preprocess_image(image_data)
-        if image_array is None:
-            result.confidence = 1.0  # High confidence it's problematic
-            result.anomalies_detected.append("preprocessing_failed")
-            return result
-        
-        # Calculate noise level
-        result.noise_level = self._calculate_noise_level(image_array)
-        
-        # Calculate perturbation score
-        result.perturbation_score = self._calculate_perturbation_score(image_array)
-        
-        # Detect frequency anomalies
-        result.anomalies_detected = self._detect_frequency_anomalies(image_array)
-        
-        # Determine if adversarial
-        is_adversarial = False
-        confidence = 0.0
-        
-        # High noise level
-        if result.noise_level > self.noise_threshold:
-            is_adversarial = True
-            confidence += 0.3
-            result.anomalies_detected.append("high_noise")
-        
-        # High perturbation score
-        if result.perturbation_score > self.perturbation_threshold:
-            is_adversarial = True
-            confidence += 0.4
-            result.anomalies_detected.append("high_perturbation")
-        
-        # Frequency anomalies
-        if len(result.anomalies_detected) > 2:
-            is_adversarial = True
-            confidence += 0.3
-        
-        result.is_adversarial = is_adversarial
-        result.confidence = min(1.0, confidence)
+        # Use ensemble detection if enabled
+        if self.use_ensemble:
+            is_adversarial, confidence, anomalies = self._ensemble_detection(image_data)
+            result.is_adversarial = is_adversarial
+            result.confidence = confidence
+            result.anomalies_detected = anomalies
+            
+            # Still calculate individual metrics for reporting
+            image_array = self._preprocess_image(image_data)
+            if image_array is not None:
+                result.noise_level = self._calculate_noise_level(image_array)
+                result.perturbation_score = self._calculate_perturbation_score(image_array)
+        else:
+            # Original single-method detection
+            image_array = self._preprocess_image(image_data)
+            if image_array is None:
+                result.confidence = 1.0
+                result.anomalies_detected.append("preprocessing_failed")
+                return result
+            
+            result.noise_level = self._calculate_noise_level(image_array)
+            result.perturbation_score = self._calculate_perturbation_score(image_array)
+            result.anomalies_detected = self._detect_frequency_anomalies(image_array)
+            
+            is_adversarial = False
+            confidence = 0.0
+            
+            if result.noise_level > self.noise_threshold:
+                is_adversarial = True
+                confidence += 0.3
+                result.anomalies_detected.append("high_noise")
+            
+            if result.perturbation_score > self.perturbation_threshold:
+                is_adversarial = True
+                confidence += 0.4
+                result.anomalies_detected.append("high_perturbation")
+            
+            if len(result.anomalies_detected) > 2:
+                is_adversarial = True
+                confidence += 0.3
+            
+            result.is_adversarial = is_adversarial
+            result.confidence = min(1.0, confidence)
         
         return result
     
