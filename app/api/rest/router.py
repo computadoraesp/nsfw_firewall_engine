@@ -414,12 +414,21 @@ async def classify_base64(
 ) -> ClassifyResponse:
     """Classify a base64-encoded image / video frame."""
     raw = _decode_base64(payload.image_base64)
-    inspection = _secure_inspect(raw, engine.config)
+    
+    # Adversarial example detection and preprocessing
+    from app.core.adversarial_detection import preprocess_for_model
+    processed_raw, is_suspicious = preprocess_for_model(raw)
+    
+    if is_suspicious:
+        logger.warning(f"Adversarial example detected for request {payload.request_id}")
+        # Continue with processing but mark as suspicious
+    
+    inspection = _secure_inspect(processed_raw, engine.config)
     overrides = payload.overrides.as_engine_overrides() if payload.overrides else None
     media_type = media_type_from_name(payload.media_type)
     result = await run_in_threadpool(
         engine.classify,
-        raw,
+        processed_raw,
         media_type,
         payload.request_id,
         payload.text,
