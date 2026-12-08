@@ -500,6 +500,17 @@ async def classify_raw(
     raw = await request.body()
     if not raw:
         raise HTTPException(status_code=400, detail="empty request body")
+    
+    # File upload security validation
+    from app.core.file_upload_security import validate_file_upload
+    upload_result = validate_file_upload(raw, "upload.bin", media_type)
+    if not upload_result.is_safe:
+        logger.warning(f"File upload rejected: {upload_result.error}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"File rejected: {upload_result.error}"
+        )
+    
     inspection = _secure_inspect(raw, engine.config)
     result = await run_in_threadpool(
         engine.classify,
