@@ -13,6 +13,13 @@ from dataclasses import dataclass, field
 from html import unescape
 from typing import Iterable, List, Optional, Sequence
 
+from app.core.unicode_detection import (
+    UnicodeAnalysisResult,
+    analyze_unicode,
+    contains_homoglyph_evasion,
+    normalize_homoglyphs,
+)
+
 logger = logging.getLogger("nsfw_engine.services.text_analyzer")
 
 # Curated baseline lexicon. Deployments are expected to extend this with a
@@ -99,9 +106,13 @@ class TextAnalysisResult:
     #: Set when the page's own copy - not an embedded URL - matched. Tracked
     #: separately because it is a materially stronger signal than a link.
     title_or_meta_matched: bool = False
+    #: Unicode homoglyph detection results
+    unicode_analysis: Optional[UnicodeAnalysisResult] = None
+    has_homoglyph_evasion: bool = False
+    homoglyph_evasion_keywords: List[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
-        return {
+        result = {
             "score": round(float(self.score), 6),
             "matches": list(self.matches),
             "url_count": self.url_count,
@@ -113,7 +124,21 @@ class TextAnalysisResult:
             "explicit_flag": self.explicit_flag,
             "title": self.title[:256],
             "title_or_meta_matched": self.title_or_meta_matched,
+            "has_homoglyph_evasion": self.has_homoglyph_evasion,
+            "homoglyph_evasion_keywords": self.homoglyph_evasion_keywords,
         }
+        if self.unicode_analysis:
+            result["unicode"] = {
+                "has_non_ascii": self.unicode_analysis.has_non_ascii,
+                "non_ascii_count": self.unicode_analysis.non_ascii_count,
+                "non_ascii_chars": list(self.unicode_analysis.non_ascii_chars)[:10],
+                "homoglyph_count": self.unicode_analysis.homoglyph_count,
+                "homoglyph_chars": self.unicode_analysis.homoglyph_chars,
+                "mixed_scripts": self.unicode_analysis.mixed_scripts,
+                "scripts_detected": list(self.unicode_analysis.scripts_detected),
+                "suspicious_score": round(self.unicode_analysis.suspicious_score, 6),
+            }
+        return result
 
 
 class TextAnalyzer:
@@ -201,10 +226,22 @@ class TextAnalyzer:
         else:
             visible = text
 
+        # Unicode homoglyph analysis
+        result.unicode_analysis = analyze_unicode(visible)
+        has_evasion, evasion_keywords = contains_homoglyph_evasion(visible, self.keywords)
+        result.has_homoglyph_evasion = has_evasion
+        result.homoglyph_evasion_keywords = evasion_keywords
+
+        # Normalize text for keyword matching if evasion detected
+        if has_evasion:
+            normalized_visible = normalize_homoglyphs(visible)
+            lowered = normalized_visible.lower()
+        else:
+            lowered = visible.lower()
+
         tokens = self._tokens(visible)
         result.token_count = len(tokens)
 
-        lowered = visible.lower()
         matches = [kw for kw in self.keywords if kw in lowered]
         result.matches = sorted(set(matches))
 
@@ -218,6 +255,15 @@ class TextAnalyzer:
         score += self.URL_WEIGHT * result.suspicious_urls
         if context is not None:
             score += self._context_score(context, result)
+        
+        # Add Unicode suspicious score (homoglyph evasion, mixed scripts)
+        if result.unicode_analysis:
+            score += result.unicode_analysis.suspicious_score * 0.5  # Weight at 50%
+        
+        # Bonus for homoglyph evasion detection
+        if result.has_homoglyph_evasion:
+            score += 0.3  # Significant bonus for evasion attempts
+        
         result.score = float(min(self.keyword_score_cap, score))
         logger.debug(
             "text analysis tokens=%d matches=%d context_domain=%s score=%.3f",
