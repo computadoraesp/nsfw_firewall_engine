@@ -16,14 +16,23 @@ spec:
         app: nsfw-firewall
         version: v1
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: nsfw-firewall
         image: nsfw-firewall:latest
         imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         ports:
         - containerPort: 8000
           name: http
@@ -68,6 +77,10 @@ spec:
           timeoutSeconds: 3
           failureThreshold: 3
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: logs
+          mountPath: /var/log/nsfw-firewall
         - name: config
           mountPath: /config
           readOnly: true
@@ -75,6 +88,10 @@ spec:
           mountPath: /app/models_onnx
           readOnly: true
       volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: logs
+        emptyDir: {}
       - name: config
         configMap:
           name: nsfw-firewall-config

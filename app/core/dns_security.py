@@ -6,6 +6,7 @@ import logging
 import socket
 import struct
 import random
+import threading
 from typing import List, Tuple, Optional, Dict
 from dataclasses import dataclass
 from urllib.parse import urlparse
@@ -32,6 +33,7 @@ class DNSValidator:
         self.suspicious_patterns: List[str] = []
         self.cache: Dict[str, DNSResult] = {}
         self.cache_ttl = 300  # 5 minutes
+        self._lock = threading.Lock()
     
     def add_trusted_nameserver(self, ns: str):
         """Add a trusted nameserver."""
@@ -86,6 +88,12 @@ class DNSValidator:
     
     def resolve_and_validate(self, hostname: str) -> DNSResult:
         """Resolve hostname and validate the result."""
+        # Cache + resolution are shared mutable state accessed from the
+        # request threadpool; serialise the whole check-then-cache cycle.
+        with self._lock:
+            return self._resolve_and_validate_locked(hostname)
+
+    def _resolve_and_validate_locked(self, hostname: str) -> DNSResult:
         # Check cache first
         if hostname in self.cache:
             cached = self.cache[hostname]

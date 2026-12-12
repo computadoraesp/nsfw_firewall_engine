@@ -13,6 +13,11 @@ services:
     volumes:
       - ./models_onnx:/app/models_onnx:ro
       - ./config:/app/config:ro
+    user: "nsfw"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       - prometheus
     restart: unless-stopped

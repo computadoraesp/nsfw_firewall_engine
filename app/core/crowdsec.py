@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import httpx
 from typing import Optional, List, Dict
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ class CrowdSecClient:
         self.enabled = bool(api_key)
         self.blocked_ips: Dict[str, datetime] = {}  # IP -> block expiry
         self.block_duration = timedelta(hours=24)
+        self._lock = threading.RLock()
     
     def is_enabled(self) -> bool:
         """Check if CrowdSec integration is enabled."""
@@ -37,16 +39,17 @@ class CrowdSecClient:
     
     def is_ip_blocked(self, ip: str) -> bool:
         """Check if IP is currently blocked."""
-        if ip not in self.blocked_ips:
-            return False
-        
-        expiry = self.blocked_ips[ip]
-        if datetime.now() > expiry:
-            # Expired, remove from cache
-            del self.blocked_ips[ip]
-            return False
-        
-        return True
+        with self._lock:
+            if ip not in self.blocked_ips:
+                return False
+
+            expiry = self.blocked_ips[ip]
+            if datetime.now() > expiry:
+                # Expired, remove from cache
+                del self.blocked_ips[ip]
+                return False
+
+            return True
     
     def report_alert(self, ip: str, reason: str, scenario: str = "nsfw_firewall", severity: str = "medium") -> bool:
         """Report an alert to CrowdSec."""
@@ -112,7 +115,8 @@ class CrowdSecClient:
                 # Check if there's an active ban decision
                 if data.get("decisions"):
                     # Cache the block
-                    self.blocked_ips[ip] = datetime.now() + self.block_duration
+                    with self._lock:
+                        self.blocked_ips[ip] = datetime.now() + self.block_duration
                     logger.info(f"IP {ip} is blocked by CrowdSec")
                     return True
             
@@ -147,7 +151,8 @@ class CrowdSecClient:
             )
             
             if response.status_code in (200, 201):
-                self.blocked_ips[ip] = datetime.now() + timedelta(hours=duration_hours)
+                with self._lock:
+                    self.blocked_ips[ip] = datetime.now() + timedelta(hours=duration_hours)
                 logger.info(f"Blocked IP {ip} for {duration_hours} hours")
                 return True
             else:

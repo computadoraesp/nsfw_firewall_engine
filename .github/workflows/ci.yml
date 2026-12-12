@@ -21,8 +21,11 @@ jobs:
       - name: Install dependencies
         run: |
           Python -m pip install --upgrade pip
-          pip install ruff flake8 pytest
+          pip install ruff flake8 pytest pip-audit
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Audit Python dependencies
+        run: pip-audit --progress-spinner off
 
       - name: Lint with ruff
         run: ruff .

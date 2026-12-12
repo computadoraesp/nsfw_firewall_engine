@@ -6,6 +6,7 @@ import logging
 import secrets
 import hashlib
 import hmac
+import threading
 import time
 from typing import Optional, Tuple
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ class CSRFProtector:
         self.secret_key = secret_key.encode()
         self.token_expiry = token_expiry  # seconds
         self.tokens: dict[str, CSRFToken] = {}
+        self._lock = threading.RLock()
     
     def generate_token(self, session_id: str) -> str:
         """Generate a CSRF token for a session."""
@@ -49,12 +51,13 @@ class CSRFProtector:
         token = f"{random_part}.{timestamp}.{signature}"
         
         # Store token
-        self.tokens[token] = CSRFToken(
-            token=token,
-            session_id=session_id,
-            timestamp=timestamp,
-            expires_at=timestamp + self.token_expiry
-        )
+        with self._lock:
+            self.tokens[token] = CSRFToken(
+                token=token,
+                session_id=session_id,
+                timestamp=timestamp,
+                expires_at=timestamp + self.token_expiry
+            )
         
         return token
     
@@ -63,33 +66,30 @@ class CSRFProtector:
         if not token:
             return False, "No token provided"
         
-        # Check if token exists
-        if token not in self.tokens:
-            return False, "Invalid token"
+        # Check if token exists and read it atomically
+        with self._lock:
+            if token not in self.tokens:
+                return False, "Invalid token"
+            stored_token = self.tokens[token]
+
+            # Check session match
+            if stored_token.session_id != session_id:
+                return False, "Session mismatch"
+
+            # Check expiry
+            if time.time() > stored_token.expires_at:
+                # Remove expired token
+                del self.tokens[token]
+                return False, "Token expired"
         
-        stored_token = self.tokens[token]
-        
-        # Check session match
-        if stored_token.session_id != session_id:
-            return False, "Session mismatch"
-        
-        # Check expiry
-        if time.time() > stored_token.expires_at:
-            # Remove expired token
-            del self.tokens[token]
-            return False, "Token expired"
-        
-        # Verify signature
-        parts = token.split('.')
-        if len(parts) != 3:
-            return False, "Invalid token format"
-        
-        random_part, timestamp_str, signature = parts
-        
+        # Verify signature. The float timestamp itself contains a dot, so
+        # split off the random part first and the signature from the right.
         try:
+            random_part, rest = token.split('.', 1)
+            timestamp_str, signature = rest.rsplit('.', 1)
             timestamp = float(timestamp_str)
-        except ValueError:
-            return False, "Invalid timestamp"
+        except (ValueError, AttributeError):
+            return False, "Invalid token format"
         
         message = f"{session_id}:{timestamp}:{random_part}"
         expected_signature = hmac.new(
@@ -109,9 +109,9 @@ class CSRFProtector:
         if not is_valid:
             return None
         
-        # Remove old token
-        if token in self.tokens:
-            del self.tokens[token]
+        with self._lock:
+            # Remove old token
+            self.tokens.pop(token, None)
         
         # Generate new token
         return self.generate_token(session_id)
@@ -119,14 +119,15 @@ class CSRFProtector:
     def cleanup_expired_tokens(self):
         """Remove expired tokens."""
         current_time = time.time()
-        expired_tokens = [
-            token for token, csrf_token in self.tokens.items()
-            if csrf_token.expires_at < current_time
-        ]
-        
-        for token in expired_tokens:
-            del self.tokens[token]
-        
+        with self._lock:
+            expired_tokens = [
+                token for token, csrf_token in self.tokens.items()
+                if csrf_token.expires_at < current_time
+            ]
+
+            for token in expired_tokens:
+                del self.tokens[token]
+
         if expired_tokens:
             logger.debug(f"Cleaned up {len(expired_tokens)} expired CSRF tokens")
 

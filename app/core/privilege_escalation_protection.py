@@ -12,6 +12,7 @@ It does NOT define its own roles or permissions; it observes the existing
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
@@ -63,19 +64,24 @@ class PrivilegeEscalationProtector:
         self._denials: Dict[str, Deque] = defaultdict(deque)
         self._lockouts: Dict[str, float] = {}
         self.events: Deque[EscalationEvent] = deque(maxlen=max_events)
+        # FastAPI runs sync endpoints in a threadpool, so every mutating
+        # path below must be serialised - check-then-act on these containers
+        # is a race otherwise.
+        self._lock = threading.RLock()
 
     # ------------------------------------------------------------------
     # Lockout management
     # ------------------------------------------------------------------
     def is_locked_out(self, subject: str) -> bool:
         """Return True while *subject* is inside a lockout window."""
-        until = self._lockouts.get(subject)
-        if until is None:
-            return False
-        if time.monotonic() >= until:
-            del self._lockouts[subject]
-            return False
-        return True
+        with self._lock:
+            until = self._lockouts.get(subject)
+            if until is None:
+                return False
+            if time.monotonic() >= until:
+                del self._lockouts[subject]
+                return False
+            return True
 
     def _lock_out(self, subject: str, reason: str) -> None:
         self._lockouts[subject] = time.monotonic() + self.lockout_seconds
@@ -105,25 +111,27 @@ class PrivilegeEscalationProtector:
     # ------------------------------------------------------------------
     def record_auth_failure(self, subject: str) -> EscalationCheckResult:
         """Record a failed authentication and evaluate lockout."""
-        if self.is_locked_out(subject):
-            return EscalationCheckResult(True, "subject is locked out")
+        with self._lock:
+            if self.is_locked_out(subject):
+                return EscalationCheckResult(True, "subject is locked out")
 
-        bucket = self._auth_failures[subject]
-        bucket.append(time.monotonic())
-        self._prune(bucket, self.failure_window_seconds)
-        self._record(subject, "auth_failed")
+            bucket = self._auth_failures[subject]
+            bucket.append(time.monotonic())
+            self._prune(bucket, self.failure_window_seconds)
+            self._record(subject, "auth_failed")
 
-        if len(bucket) >= self.max_auth_failures:
-            self._lock_out(subject, f"{len(bucket)} auth failures in window")
-            return EscalationCheckResult(
-                True, "too many authentication failures", len(bucket)
-            )
-        return EscalationCheckResult(False, "", len(bucket))
+            if len(bucket) >= self.max_auth_failures:
+                self._lock_out(subject, f"{len(bucket)} auth failures in window")
+                return EscalationCheckResult(
+                    True, "too many authentication failures", len(bucket)
+                )
+            return EscalationCheckResult(False, "", len(bucket))
 
     def record_auth_success(self, subject: str) -> None:
         """Clear failure state and any lockout after successful auth."""
-        self._auth_failures.pop(subject, None)
-        self._lockouts.pop(subject, None)
+        with self._lock:
+            self._auth_failures.pop(subject, None)
+            self._lockouts.pop(subject, None)
 
     # ------------------------------------------------------------------
     # Authorization denials (permission probing / escalation)
@@ -132,26 +140,28 @@ class PrivilegeEscalationProtector:
         self, subject: str, permission: str
     ) -> EscalationCheckResult:
         """Record a 403 and detect systematic permission probing."""
-        bucket = self._denials[subject]
-        bucket.append((time.monotonic(), permission))
-        self._record(subject, "authz_denied", permission)
-        self._prune(bucket, self.denial_window_seconds)
+        with self._lock:
+            bucket = self._denials[subject]
+            bucket.append((time.monotonic(), permission))
+            self._record(subject, "authz_denied", permission)
+            self._prune(bucket, self.denial_window_seconds)
 
-        if len(bucket) >= self.max_denials:
-            distinct = {perm for _, perm in bucket}
-            self._lock_out(
-                subject, f"{len(bucket)} denials across {len(distinct)} permissions"
-            )
-            return EscalationCheckResult(
-                True,
-                f"permission probing detected ({len(distinct)} distinct)",
-                len(bucket),
-            )
-        return EscalationCheckResult(False, "", len(bucket))
+            if len(bucket) >= self.max_denials:
+                distinct = {perm for _, perm in bucket}
+                self._lock_out(
+                    subject, f"{len(bucket)} denials across {len(distinct)} permissions"
+                )
+                return EscalationCheckResult(
+                    True,
+                    f"permission probing detected ({len(distinct)} distinct)",
+                    len(bucket),
+                )
+            return EscalationCheckResult(False, "", len(bucket))
 
     def record_authorization_success(self, subject: str) -> None:
         """Clear denial state after a successful authorization."""
-        self._denials.pop(subject, None)
+        with self._lock:
+            self._denials.pop(subject, None)
 
     # ------------------------------------------------------------------
     # Audit helpers
@@ -160,18 +170,20 @@ class PrivilegeEscalationProtector:
         self, subject: Optional[str] = None, limit: int = 200
     ) -> list:
         """Return recent escalation events, optionally filtered by subject."""
-        events = [
-            e for e in self.events if subject is None or e.subject == subject
-        ]
-        return events[-limit:]
+        with self._lock:
+            events = [
+                e for e in self.events if subject is None or e.subject == subject
+            ]
+            return events[-limit:]
 
     def get_lockouts(self) -> Dict[str, float]:
         """Return active lockouts with their expiry timestamps."""
-        now = time.monotonic()
-        expired = [s for s, until in self._lockouts.items() if now >= until]
-        for s in expired:
-            del self._lockouts[s]
-        return dict(self._lockouts)
+        with self._lock:
+            now = time.monotonic()
+            expired = [s for s, until in self._lockouts.items() if now >= until]
+            for s in expired:
+                del self._lockouts[s]
+            return dict(self._lockouts)
 
 
 # Global protector instance

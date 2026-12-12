@@ -310,8 +310,18 @@ class RestAuthWiringTests(unittest.TestCase):
     def _paths(self):
         from app.api.rest.router import create_app
 
+        def iter_routes(routes):
+            # Starlette >=1.10 keeps include_router() entries lazy as
+            # _IncludedRouter wrappers; unwrap them to reach APIRoutes.
+            for route in routes:
+                inner = getattr(route, "original_router", None)
+                if inner is not None:
+                    yield from iter_routes(inner.routes)
+                else:
+                    yield route
+
         secured, public = [], []
-        for route in create_app().routes:
+        for route in iter_routes(create_app().routes):
             dependant = getattr(route, "dependant", None)
             if dependant is None:
                 continue
