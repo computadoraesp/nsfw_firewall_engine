@@ -132,8 +132,9 @@ class EngineDeadlineTests(unittest.TestCase):
         self.assertTrue(payload["timed_out"])
 
     def test_build_deadline_reads_config(self):
-        deadline = build_deadline(load_config())
-        self.assertEqual(deadline.budget_ms, 250)
+        config = load_config()
+        deadline = build_deadline(config)
+        self.assertEqual(deadline.budget_ms, float(config.engine.request_timeout_ms))
         self.assertIn("FAST", deadline.stage_budgets)
 class FirewallModeTests(unittest.TestCase):
     def setUp(self):

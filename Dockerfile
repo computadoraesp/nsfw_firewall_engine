@@ -17,6 +17,12 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
+# SECURITY: pillow and python-magic are required for image dimension and deep
+# MIME validation - without them the content guards silently pass everything.
+# They are pinned in requirements.txt; this check makes the image build fail
+# if a future requirements change drops either one.
+RUN pip show pillow python-magic >/dev/null
+
 # Copy the rest of the application code
 COPY . .
 

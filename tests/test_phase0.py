@@ -1,9 +1,11 @@
 import io
 import json
+import logging
 import os
 import subprocess
 import sys
 import unittest
+import uuid
 from pathlib import Path
 
 # Import the JSON logger helper

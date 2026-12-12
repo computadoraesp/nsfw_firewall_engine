@@ -1,7 +1,7 @@
 """Ensemble API schemas."""
 
 from pydantic import BaseModel
-from typing import List, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 
 class EnsembleConfigRequest(BaseModel):

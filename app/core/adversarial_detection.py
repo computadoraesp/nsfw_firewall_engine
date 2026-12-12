@@ -112,10 +112,13 @@ class AdversarialDetector:
         else:
             gray = image_array
         
-        # Calculate gradient magnitude
+        # Calculate gradient magnitude (grad_x and grad_y have different
+        # shapes: (H, W-1) vs (H-1, W) — align to the common region first)
         grad_x = np.diff(gray, axis=1)
         grad_y = np.diff(gray, axis=0)
-        gradient_magnitude = np.sqrt(grad_x**2 + grad_y**2)
+        h = min(grad_x.shape[0], grad_y.shape[0])
+        w = min(grad_x.shape[1], grad_y.shape[1])
+        gradient_magnitude = np.sqrt(grad_x[:h, :w] ** 2 + grad_y[:h, :w] ** 2)
         
         # High gradient indicates high frequency content
         high_freq_ratio = np.sum(gradient_magnitude > self.high_freq_threshold) / gradient_magnitude.size

@@ -62,7 +62,10 @@ def main():
             if not validate_policy_file(path):
                 any_failed = True
         else:
-            for yaml_file in path.rglob("*.yaml"):
+            yaml_files = list(path.rglob("*.yaml"))
+            if not yaml_files:
+                print(f"[OK] {path}: no policy files found")
+            for yaml_file in yaml_files:
                 if not validate_policy_file(yaml_file):
                     any_failed = True
 

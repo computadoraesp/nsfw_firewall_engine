@@ -26,8 +26,7 @@ class SQLInjectionProtector:
         # SQL injection patterns
         self.sql_injection_patterns = [
             r"(\%27)|(\')|(\-\-)|(\%23)|(#)",  # Quote and comment
-            r"((\%3D)|(=))[^
-]*((\%27)|(\')|(\-\-)|(\%23)|(#))",  # = with quote
+            r"((\%3D)|(=))[^\n]*((\%27)|(\')|(\-\-)|(\%23)|(#))",  # = with quote
             r"\w*((\%27)|(\'))((\%6F)|o|(\%4F))((\%72)|r|(\%52))",  # OR with quotes
             r"((\%27)|(\'))union",  # UNION with quote
             r"exec(\s|\+)+(s|x)p\w+",  # EXEC sp_

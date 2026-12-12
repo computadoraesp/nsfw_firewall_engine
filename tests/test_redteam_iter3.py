@@ -376,7 +376,7 @@ class DeploymentGuards(unittest.TestCase):
             ),
         )
         self.assertIn(
-            "Python-magic",
+            "python-magic",
             dockerfile,
             msg="Python-magic is absent from the runtime image",
         )

@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import hmac
 import logging
 import re
 import time
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -76,6 +77,13 @@ from app.core.security import (
     SecurityContext,
 )
 from app.core.resilience import RateLimiter
+from app.core.privilege_escalation_protection import (
+    is_locked_out,
+    record_auth_failure,
+    record_auth_success,
+    record_authorization_denial,
+    record_authorization_success,
+)
 from app.services.content_inspector import inspect_payload
 from app.services.enforcement import HttpEnforcementAdapter
 
@@ -177,23 +185,55 @@ def _authenticate(
             logger.warning("CSRF protection: invalid origin %s", origin)
             raise HTTPException(status_code=403, detail="Invalid origin")
 
+    # Privilege-escalation lockout: failures are tracked per (IP, key
+    # fingerprint) so shared source IPs (NAT, proxies, test clients) do not
+    # penalise unrelated credentials. A locked-out subject gets 401 - the
+    # same rejection an invalid credential gets.
+    client_ip = request.client.host if request.client else "unknown"
+    api_key = _extract_api_key(request)
+    key_fp = (
+        hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
+        if api_key
+        else "none"
+    )
+    fail_subject = f"ip:{client_ip}|key:{key_fp}"
+    if is_locked_out(fail_subject):
+        security.audit("escalation_lockout", detail=fail_subject)
+        raise HTTPException(status_code=401, detail="too many failed attempts")
+
     try:
         principal = security.authenticate(
-            _extract_api_key(request),
+            api_key,
             tenant_id=request.headers.get("x-tenant-id", ""),
             require_tenant=security.config.require_tenant_header,
         )
     except AuthenticationError as exc:
+        result = record_auth_failure(fail_subject)
         security.audit("auth_failed")
+        if result.is_suspicious:
+            raise HTTPException(status_code=401, detail="too many failed attempts") from exc
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except AuthorizationError as exc:
+        # Valid credential, forbidden tenant claim - count as a denial, not
+        # an authentication failure, so legitimate keys are not locked out.
+        record_authorization_denial(fail_subject, "tenant_binding")
         security.audit("authz_denied", permission=permission.value)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    record_auth_success(fail_subject)
+
     try:
         security.authorize(principal, permission)
     except AuthorizationError as exc:
+        # Track repeated denials per principal to catch permission probing.
+        denial_subject = f"key:{principal.key_id}"
+        denial = record_authorization_denial(denial_subject, permission.value)
         security.audit("authz_denied", principal, permission=permission.value)
+        if denial.is_suspicious:
+            security.audit("escalation_suspected", principal, permission=permission.value)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    record_authorization_success(f"key:{principal.key_id}")
     return principal
 
 
@@ -597,8 +637,9 @@ async def enforce(
 async def explain_classification(
     payload: ClassifyBase64Request,
     request: Request,
+    engine: NsfwEngine = Depends(get_engine),
     security: SecurityContext = Depends(get_security),
-    _: Principal = Depends(require_permission(Permission.CLASSIFY)),
+    principal: Principal = Depends(require(Permission.CLASSIFY)),
 ) -> ExplainabilityResponse:
     """Explain why an image was classified as NSFW or SAFE."""
     explainability = ExplainabilityEngine()
@@ -609,7 +650,6 @@ async def explain_classification(
         request_id = request.headers.get("X-Request-ID", "")
 
         # Get classification result
-        principal = _authenticate(request, security, Permission.CLASSIFY)
         result = await run_in_threadpool(
             engine.classify,
             raw,
@@ -668,7 +708,7 @@ def whoami(
 async def configure_ab_test(
     config: ABTestConfigRequest,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Configure A/B test parameters."""
     test_config = TestConfig(
@@ -685,7 +725,7 @@ async def configure_ab_test(
 @router.get("/ab/stats", response_model=ABTestStatisticsResponse, tags=["ab-testing"])
 async def get_ab_stats(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> ABTestStatisticsResponse:
     """Get current A/B test statistics."""
     ab_engine = ABTestingEngine()
@@ -699,7 +739,7 @@ async def get_ab_stats(
 @router.get("/ab/compare", response_model=ABTestComparisonResponse, tags=["ab-testing"])
 async def compare_ab_models(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> ABTestComparisonResponse:
     """Compare primary and shadow model performance."""
     ab_engine = ABTestingEngine()
@@ -718,7 +758,7 @@ async def compare_ab_models(
 @router.post("/ab/reset", tags=["ab-testing"])
 async def reset_ab_stats(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Reset A/B test statistics."""
     ab_engine = ABTestingEngine()
@@ -731,7 +771,7 @@ async def reset_ab_stats(
 async def configure_shadow_test(
     config: ShadowTestConfigRequest,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Configure shadow test parameters."""
     shadow_engine = ShadowTestingEngine(
@@ -744,7 +784,7 @@ async def configure_shadow_test(
 @router.get("/shadow/stats", response_model=ShadowTestStatisticsResponse, tags=["shadow-testing"])
 async def get_shadow_stats(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> ShadowTestStatisticsResponse:
     """Get current shadow test statistics."""
     shadow_engine = ShadowTestingEngine(shadow_model_id="")
@@ -755,7 +795,7 @@ async def get_shadow_stats(
 @router.post("/shadow/compare", response_model=ShadowTestComparisonResponse, tags=["shadow-testing"])
 async def compare_shadow_model(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> ShadowTestComparisonResponse:
     """Compare shadow model with primary model."""
     shadow_engine = ShadowTestingEngine(shadow_model_id="")
@@ -774,7 +814,7 @@ async def compare_shadow_model(
 @router.post("/shadow/reset", tags=["shadow-testing"])
 async def reset_shadow_stats(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Reset shadow test statistics."""
     shadow_engine = ShadowTestingEngine(shadow_model_id="")
@@ -787,7 +827,7 @@ async def reset_shadow_stats(
 async def record_drift_metrics(
     metrics: DriftMetricsRequest,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> dict:
     """Record current model metrics for drift detection."""
     drift_engine = DriftDetectionEngine()
@@ -808,7 +848,7 @@ async def record_drift_metrics(
 async def set_drift_baseline(
     metrics: DriftMetricsRequest,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Set baseline metrics for drift detection."""
     drift_engine = DriftDetectionEngine()
@@ -828,7 +868,7 @@ async def set_drift_baseline(
 @router.get("/drift/status", response_model=DriftStatusResponse, tags=["drift-detection"])
 async def get_drift_status(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> DriftStatusResponse:
     """Get current drift detection status."""
     drift_engine = DriftDetectionEngine()
@@ -839,7 +879,7 @@ async def get_drift_status(
 @router.post("/drift/reset", tags=["drift-detection"])
 async def reset_drift_detection(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Reset drift detection alerts and baseline."""
     drift_engine = DriftDetectionEngine()
@@ -853,7 +893,7 @@ async def reset_drift_detection(
 async def register_model_version(
     version: ModelVersionRequest,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Register a new model version."""
     versioning_engine = ModelVersioningEngine()
@@ -876,7 +916,7 @@ async def register_model_version(
 async def promote_model_version(
     version: str = Query(...),
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Promote a model version to production."""
     versioning_engine = ModelVersioningEngine()
@@ -891,7 +931,7 @@ async def promote_model_version(
 async def rollback_model_version(
     target_version: Optional[str] = Query(None),
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Rollback to a previous model version."""
     versioning_engine = ModelVersioningEngine()
@@ -907,7 +947,7 @@ async def rollback_model_version(
 async def list_model_versions(
     status: Optional[str] = Query(None),
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> List[ModelVersionResponse]:
     """List all model versions."""
     versioning_engine = ModelVersioningEngine()
@@ -919,7 +959,7 @@ async def list_model_versions(
 @router.get("/versions/current", tags=["model-versioning"])
 async def get_current_model_version(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> dict:
     """Get current production model version."""
     versioning_engine = ModelVersioningEngine()
@@ -935,7 +975,7 @@ async def get_current_model_version(
 async def configure_ensemble(
     config: EnsembleConfigRequest,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.MANAGE_POLICY)),
+    principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Configure ensemble method and weights."""
     ensemble_engine = EnsembleEngine(EnsembleMethod(config.method))
@@ -947,7 +987,7 @@ async def configure_ensemble(
 @router.get("/ensemble/stats", tags=["ensemble"])
 async def get_ensemble_stats(
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.READ_CONFIG)),
+    principal: Principal = Depends(require(Permission.READ_CONFIG)),
 ) -> dict:
     """Get ensemble statistics."""
     ensemble_engine = EnsembleEngine()
@@ -959,7 +999,7 @@ async def classify_batch(
     payload: BatchClassifyRequest,
     request: Request,
     security: SecurityContext = Depends(get_security),
-    principal: Principal = Depends(require_permission(Permission.CLASSIFY)),
+    principal: Principal = Depends(require(Permission.CLASSIFY)),
 ) -> BatchClassifyResponse:
     """Classify multiple images in a single request."""
     results = []

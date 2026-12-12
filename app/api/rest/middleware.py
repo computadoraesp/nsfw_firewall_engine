@@ -13,6 +13,9 @@ from app.core.ssrf_protection import validate_url_ssrf
 from app.core.model_extraction_protection import check_rate_limit, detect_extraction_attack
 from app.core.csrf_protection import validate_csrf_request
 from app.core.rce_protection import analyze_rce
+from app.core.path_traversal_protection import validate_path
+from app.core.sql_injection_protection import validate_sql_input
+from app.core.deserialization_security import auto_detect_and_validate
 
 logger = logging.getLogger("nsfw_engine.api.rest.middleware")
 
@@ -94,16 +97,29 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     content={"error": "Invalid input", "reason": "XSS detected"}
                 )
         
-        # CSRF validation for state-changing methods
+        # CSRF validation for state-changing methods.
+        # Only applies to cookie-authenticated browser sessions: API clients
+        # authenticate with X-API-Key / Bearer headers, which browsers cannot
+        # attach cross-origin, so they are not CSRF-able. Requests without a
+        # session credential fall through to the auth layer (401/403 there).
         if request.method in ("POST", "PUT", "DELETE", "PATCH"):
-            is_valid_csrf, csrf_error = validate_csrf_request(request)
-            if not is_valid_csrf:
-                logger.warning(f"CSRF validation failed: {csrf_error}")
-                report_alert(client_ip, f"CSRF attempt: {csrf_error}", "csrf_protection", "medium")
-                return JSONResponse(
-                    status_code=403,
-                    content={"error": "CSRF validation failed", "reason": csrf_error}
-                )
+            has_session = bool(
+                request.cookies.get("session_id")
+                or request.headers.get("X-Session-ID")
+            )
+            has_api_credential = bool(
+                request.headers.get("x-api-key")
+                or request.headers.get("authorization")
+            )
+            if has_session and not has_api_credential:
+                is_valid_csrf, csrf_error = validate_csrf_request(request)
+                if not is_valid_csrf:
+                    logger.warning(f"CSRF validation failed: {csrf_error}")
+                    report_alert(client_ip, f"CSRF attempt: {csrf_error}", "csrf_protection", "medium")
+                    return JSONResponse(
+                        status_code=403,
+                        content={"error": "CSRF validation failed", "reason": csrf_error}
+                    )
         
         # RCE protection for query params and headers
         for param, value in request.query_params.items():
@@ -115,6 +131,43 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     status_code=400,
                     content={"error": "Invalid input", "reason": "Potential code injection detected"}
                 )
+        
+        # Path traversal, SQL injection and deserialization checks on query params
+        for param, value in request.query_params.items():
+            # Path traversal: only run full validation when a traversal
+            # indicator is present (".."). Bare paths are not traversal and
+            # would false-positive on the filesystem-existence check.
+            if ".." in value:
+                path_result = validate_path(value, operation="read")
+                if not path_result.is_safe:
+                    logger.warning(f"Path traversal detected in param {param}: {path_result.threats_detected}")
+                    report_alert(client_ip, f"Path traversal in {param}", "path_traversal", "high")
+                    return JSONResponse(
+                        status_code=400,
+                        content={"error": "Invalid input", "reason": "Path traversal detected"}
+                    )
+
+            # SQL injection patterns
+            sqli_result = validate_sql_input(value, input_type="string")
+            if not sqli_result.is_safe:
+                logger.warning(f"SQL injection detected in param {param}: {sqli_result.threats_detected}")
+                report_alert(client_ip, f"SQL injection in {param}", "sql_injection", "critical")
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "Invalid input", "reason": "Potential SQL injection detected"}
+                )
+
+            # Serialized payloads (JSON/XML/YAML) embedded in parameters
+            stripped = value.strip()
+            if stripped[:1] in ("{", "[", "<", "-"):
+                deser_result = auto_detect_and_validate(stripped)
+                if not deser_result.is_safe:
+                    logger.warning(f"Unsafe deserialization in param {param}: {deser_result.threats_detected}")
+                    report_alert(client_ip, f"Deserialization attack in {param}", "deserialization", "high")
+                    return JSONResponse(
+                        status_code=400,
+                        content={"error": "Invalid input", "reason": "Unsafe serialized payload"}
+                    )
         
         # Process request
         response = await call_next(request)

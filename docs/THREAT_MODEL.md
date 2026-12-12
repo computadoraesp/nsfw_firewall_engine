@@ -31,12 +31,19 @@
 | 7 | **Proxy misconfiguration** (open relay) | Unauthenticated external access | Require TLS mutual auth for gRPC/ICAP, restrict source IPs for admin endpoints |
 
 ## Security Controls
-- **Defense‑in‑depth**: Validation at ingress, model loading, policy evaluation, and post‑processor stages.
-- **Transport security**: TLS 1.3 for all external endpoints; optional mTLS for internal service‑to‑service calls.
-- **Authentication & Authorization**: API keys or JWT for tenant identification; role‑based access for admin APIs.
+- **Defense-in-depth**: Validation at ingress, model loading, policy evaluation, and post-processor stages.
+- **Transport security**: TLS 1.3 for all external endpoints; optional mTLS for internal service-to-service calls.
+- **Authentication & Authorization**: API keys for tenant identification; role-based access (`ROLE_PERMISSIONS`) for admin APIs; `require(permission)` dependencies on every protected route.
+- **Tenant isolation**: `security.key_tenants` binds each API key to a tenant server-side; the `X-Tenant-Id` header is only a claim and mismatches are refused (403). `trusted_proxies` controls which forwarded headers are honoured when resolving client IPs.
+- **Credential storage**: API keys are stored as scrypt hashes (memory-hard, per-key salt, optional server-side pepper via `NSFW_HASH_PEPPER`); plaintext keys never touch disk.
+- **Privilege-escalation detection**: `app/core/privilege_escalation_protection.py` tracks auth failures and authorization denials per (IP, key fingerprint); repeated probing triggers a temporary lockout audited via `security.audit`.
+- **Input hardening**: SSRF, DNS-spoofing, XSS, CSRF (cookie sessions only), RCE/command-injection, path-traversal, SQL-injection, unsafe-deserialization, and file-upload checks run in `SecurityMiddleware` and endpoint validators.
+- **ML-specific defenses**: adversarial-example ensemble detection, model-extraction rate limiting and query-pattern analysis, Unicode/homoglyph normalization.
+- **Collaborative blocking**: CrowdSec integration for shared IP reputation (`CROWDSEC_API_URL`/`CROWDSEC_API_KEY`).
+- **Audit durability**: metadata-only audit entries persisted to a JSONL sink (`security.audit_file`) so the trail survives restarts; never stores payload bytes.
 - **Monitoring & Alerting**: Prometheus alerts on error spikes, high latency, abnormal request patterns; OpenTelemetry trace propagation.
-- **Patch Management**: Regular updates of ONNX runtime and dependent libraries.
-- **Backup & Recovery**: Store `MODEL_PROVENANCE.md` and policy files in version‑controlled repo; enable automated rollback.
+- **Patch Management**: Regular updates of ONNX runtime and dependent libraries; Dependabot enabled.
+- **Backup & Recovery**: Store `MODEL_PROVENANCE.md` and policy files in version-controlled repo; enable automated rollback.
 
 ## Open Issues / Future Work
 - Formal pen‑test report (external audit).

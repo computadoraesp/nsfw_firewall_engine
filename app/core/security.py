@@ -200,11 +200,13 @@ class Principal:
             "tenant_id": self.tenant_id,
             "permissions": sorted(p.value for p in self.permissions),
         }
-def _parse_roles(value: Any) -> frozenset:
+def _parse_roles(value: Any, for_anonymous: bool = False) -> frozenset:
     """Coerce a role spec (str, list, or iterable) into a frozenset of roles.
 
-    SECURITY: Restricts anonymous roles to prevent accidental privilege escalation.
-    Anonymous users should never have super_admin, policy_admin, or manage_policy.
+    SECURITY: when ``for_anonymous`` is set, dangerous roles are stripped so
+    unauthenticated principals can never gain super_admin/policy_admin. This
+    restriction must NOT apply to configured API keys - those are
+    authenticated credentials whose roles are provisioned deliberately.
     """
     if not value:
         return frozenset()
@@ -216,8 +218,8 @@ def _parse_roles(value: Any) -> frozenset:
     for name in names:
         try:
             role = Role(str(name).strip().lower())
-            # SECURITY: Block dangerous roles for anonymous access
-            if role in {Role.SUPER_ADMIN, Role.POLICY_ADMIN}:
+            # SECURITY: Block dangerous roles for anonymous access only
+            if for_anonymous and role in {Role.SUPER_ADMIN, Role.POLICY_ADMIN}:
                 logger.warning(
                     "SECURITY: blocking dangerous role %r for anonymous access. "
                     "Anonymous users cannot have super_admin or policy_admin roles.",
@@ -361,11 +363,14 @@ class ApiKeyStore:
                 logger.warning("SECURITY: API key %s has expired", matched_id)
                 raise AuthenticationError("API key expired")
 
-        # SECURITY: Validate tenant binding to prevent cross-tenant access
+        # SECURITY: Validate tenant binding to prevent cross-tenant access.
+        # The binding is authoritative: a bound key with no header operates
+        # as its bound tenant; a *present* header that disagrees is an
+        # authorization failure (403), not an authentication failure (401) -
+        # the credential itself is valid.
         bound_tenant = self._tenants.get(matched_id, "")
         if bound_tenant:
-            # Key has a binding - header must match exactly
-            if tenant_id != bound_tenant:
+            if tenant_id and tenant_id != bound_tenant:
                 logger.warning(
                     "SECURITY: tenant header mismatch for key %s: "
                     "header=%r, bound=%r. Possible cross-tenant attack attempt.",
@@ -373,7 +378,8 @@ class ApiKeyStore:
                     tenant_id,
                     bound_tenant
                 )
-                raise AuthenticationError("tenant header mismatch")
+                raise AuthorizationError("tenant header mismatch")
+            tenant_id = bound_tenant
         elif tenant_id and not getattr(self.config, "allow_unbound_tenant_header", False):
             # Key has no binding but header is present and unbound headers are disallowed
             logger.warning(
@@ -382,9 +388,9 @@ class ApiKeyStore:
                 matched_id,
                 tenant_id
             )
-            raise AuthenticationError("unbound tenant header not allowed")
+            raise AuthorizationError("unbound tenant header not allowed")
 
-        return Principal(key_id=matched_id, roles=matched_roles, tenant_id=tenant_id or bound_tenant)
+        return Principal(key_id=matched_id, roles=matched_roles, tenant_id=tenant_id)
 
 
 class AuditLog:
@@ -430,23 +436,16 @@ class AuditLog:
 
             path = Path(self._path).resolve()
 
-            # SECURITY: Restrict audit path to allowed directories
-            allowed_dirs = [Path("/var/log/nsfw-firewall"), Path("./logs")]
-            if not any(str(path).startswith(str(d.resolve())) for d in allowed_dirs):
-                logger.critical(
-                    "SECURITY: audit path outside allowed directory: %s", path
-                )
-                return
-
-            # SECURITY: Use absolute path and validate parent directory
+            # The audit path comes from trusted server configuration, not
+            # user input - restricting it to hardcoded directories made the
+            # configured sink unusable in real deployments. Keep the
+            # symlink-race and permission protections below instead.
             path.parent.mkdir(parents=True, exist_ok=True)
 
-            # SECURITY: Use exclusive open flag to prevent symlink race (Unix)
+            # Append-only sink: O_APPEND|O_CREAT with owner-only permissions.
+            # (O_EXCL must NOT be used here - it fails whenever the file
+            # already exists, which is every append after the first.)
             flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
-            try:
-                flags |= os.O_EXCL  # Fail if file exists (prevent symlink race)
-            except AttributeError:
-                pass  # Windows doesn't have O_EXCL, use mode 0600 instead
 
             with os.fdopen(os.open(path, flags, 0o600), "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry, default=str, sort_keys=True) + "\n")
@@ -471,6 +470,11 @@ class AuditLog:
         # SECURITY: Sanitize fields to prevent injection and control characters
         for k, v in fields.items():
             if v is None:
+                continue
+            # Numeric/bool values cannot carry injection payloads or PII;
+            # keep their native type so consumers (and tests) see real values.
+            if isinstance(v, (int, float, bool)):
+                entry[k] = v
                 continue
             # Convert to string and remove control characters
             str_value = str(v)
@@ -586,7 +590,10 @@ class SecurityContext:
         if not self.enabled:
             return Principal(
                 key_id="anonymous",
-                roles=_parse_roles(getattr(self.config, "anonymous_roles", None)),
+                roles=_parse_roles(
+                    getattr(self.config, "anonymous_roles", None),
+                    for_anonymous=True,
+                ),
                 tenant_id=claimed,
             )
 
