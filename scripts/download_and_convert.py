@@ -1,80 +1,37 @@
-#!/usr/bin/env Python
+#!/usr/bin/env python3
+"""DEPRECATED - do not use.
+
+This script used to download ImageNet/CLIP/DistilBERT *backbones* and export
+them to ONNX with no classification head, no license verification and no label
+sidecar. The resulting artifacts (e.g. ``multimodal_clip.onnx`` exporting
+``[1, 50, 768]`` patch tokens) cannot classify anything and were disabled for
+exactly that reason.
+
+Use the supported pipeline instead::
+
+    pip install -e .[model-export]
+    Python scripts/fetch_pretrained.py --model <key> --dry-run
+    Python scripts/fetch_pretrained.py --model <key>
+    Python scripts/verify_models.py --write
+
+``fetch_pretrained.py`` verifies the upstream license at fetch time, pins the
+commit SHA, writes the label sidecar and runs the post-export contract check.
 """
-download_and_convert.py
 
-Descarga los checkpoints desde Hugging Face y los exporta a ONNX
-con opset_version=14 (compatible con onnxruntime ≥ 1.17).
+import sys
 
-Uso:
-    Python scripts/download_and_convert.py
-"""
 
-import os
-import torch
-# Ensure stdout uses UTF-8 to avoid cp1252 encoding errors
-os.environ["PythonIOENCODING"] = "utf-8"
-# Disable verbose Unicode prints from torch.onnx exporter
-os.environ["TORCH_ONNX_VERBOSE"] = "0"
-from pathlib import Path
-from huggingface_hub import snapshot_download, hf_hub_download
-
-# Directorio donde guardaremos los *.onnx
-ONNX_DIR = Path(__file__).resolve().parents[1] / "models_onnx"
-ONNX_DIR.mkdir(parents=True, exist_ok=True)
-
-def export_to_onnx(model, dummy_input, onnx_path, opset=18):
-    torch.onnx.export(
-        model,
-        dummy_input,
-        str(onnx_path),
-        export_params=True,
-        opset_version=opset,
-        do_constant_folding=True,
-        verbose=False,
-        input_names=["input"],
-        output_names=["logits"],
+def main() -> int:
+    print(
+        "download_and_convert.py is deprecated and disabled.\n"
+        "It exported headless backbones with no license check or label sidecar.\n"
+        "Use scripts/fetch_pretrained.py instead - see its --help.\n"
+        "Available sources: premium_vit, premium_vit_224, fast_efficientnet, "
+        "deep_efficientnet",
+        file=sys.stderr,
     )
-    print(f"[ONNX saved] {onnx_path}")
+    return 2
 
-def download_vit_nsfw():
-    from transformers import AutoModel
-    model = AutoModel.from_pretrained("google/vit-base-patch16-224")
-    dummy = torch.randn(1, 3, 224, 224)  # size used by the public ViT model
-    export_to_onnx(model, dummy, ONNX_DIR / "vit_nsfw.onnx")
-
-def download_fast_path():
-    from torchvision import models
-    model = models.mobilenet_v3_small(pretrained=True).features
-    model.eval()
-    dummy = torch.randn(1, 3, 224, 224)
-    export_to_onnx(model, dummy, ONNX_DIR / "fast_path_mobilenetv3.onnx")
-
-def download_multimodal_clip():
-    from transformers import CLIPModel
-    model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
-    # Exportar solo la parte visual (vision_model)
-    vision = model.vision_model
-    dummy = torch.randn(1, 3, 224, 224)
-    export_to_onnx(vision, dummy, ONNX_DIR / "multimodal_clip.onnx")
-
-def download_text_distilbert():
-    from transformers import DistilBertModel
-    model = DistilBertModel.from_pretrained("distilbert-base-uncased")
-    dummy = torch.randint(0, 30522, (1, 128))  # longitud típica de texto
-    export_to_onnx(model, dummy, ONNX_DIR / "text_distilbert.onnx")
 
 if __name__ == "__main__":
-    # Instala dependencias de huggingface si no están presentes
-    try:
-        import transformers, torchvision
-    except ImportError:
-        raise RuntimeError(
-            "Instala dependencias primero: pip install transformers[torch] torchvision huggingface_hub"
-        )
-
-    print("Downloading and converting models...")
-    download_vit_nsfw()
-    download_fast_path()
-    download_multimodal_clip()
-    download_text_distilbert()
-    print("\n[DONE] All ONNX models are available at:", ONNX_DIR)
+    raise SystemExit(main())

@@ -142,3 +142,22 @@ pretrained models, it does not train them).
 Step 3 is not optional. Without the lockfile, `verify_models.py` treats every
 `.onnx` on disk as an unvetted side-load, and the anti-tampering gate (§38) has
 nothing to check against.
+
+## `_disabled/` — quarantined artifacts
+
+Artifacts moved here are **not** loaded by the engine: the configured path no
+longer resolves, so the stage reports itself as a stub instead of scoring
+garbage. Quarantine is the correct response when an `.onnx` fails the export
+contract (headless backbone, feature-map output, sidecar/graph class-count
+mismatch) or is pending ONNX↔PyTorch parity verification.
+
+Current contents:
+
+| Artifact | Reason |
+|----------|--------|
+| `multimodal_clip.*` | Exported the CLIP vision backbone only — `[1,50,768]` patch tokens, no class head; sidecar had ~38k bogus classes. |
+| `fast_path_mobilenetv3.*` | Exported MobileNetV3 *features* — `[1,576,7,7]` feature map, not logits; sidecar padded to 28,224 "labels". |
+
+`verify_models.py` still hashes files under `_disabled/` so the lockfile keeps
+covering them; re-enabling an artifact means moving it back **and** proving it
+through `benchmarks/evaluate.py` first (§49).

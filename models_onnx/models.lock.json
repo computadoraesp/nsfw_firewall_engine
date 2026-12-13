@@ -6,6 +6,38 @@
     "A mismatch here means the artifact is not the reviewed one."
   ],
   "models": {
+    "models_onnx/_disabled/fast_path_mobilenetv3.labels.json": {
+      "sha256": "2a2b82c0c6858d76b86e4612566596a230f42f7b6bb9d49c20005c2e1b63cd7c",
+      "size_bytes": 581822,
+      "role": "label-sidecar",
+      "of": "models_onnx/_disabled/fast_path_mobilenetv3.onnx"
+    },
+    "models_onnx/_disabled/fast_path_mobilenetv3.onnx": {
+      "sha256": "13f56e5526881f77ed7b6e26a76deca7d3953c4e0e9399dbf54cf312ea2cdd1a",
+      "size_bytes": 259021
+    },
+    "models_onnx/_disabled/fast_path_mobilenetv3.onnx.data": {
+      "sha256": "9985ed8d73fd56b27522b698de9f743bb7a043f3300cf0fee0a7fbfcd40048ff",
+      "size_bytes": 3681568,
+      "role": "onnx-external-data",
+      "of": "models_onnx/_disabled/fast_path_mobilenetv3.onnx"
+    },
+    "models_onnx/_disabled/multimodal_clip.labels.json": {
+      "sha256": "90e6871ba5549dac05f84b62db4d9cdd1f839632176ecc662b9cd02a10edd693",
+      "size_bytes": 795518,
+      "role": "label-sidecar",
+      "of": "models_onnx/_disabled/multimodal_clip.onnx"
+    },
+    "models_onnx/_disabled/multimodal_clip.onnx": {
+      "sha256": "e8674df7743ae10c04a4d293718277bbda1c51d391d39fbad1b63e779bfce080",
+      "size_bytes": 913244
+    },
+    "models_onnx/_disabled/multimodal_clip.onnx.data": {
+      "sha256": "5e24b4f51220eaff600a94a282480874c1fcc8768e951f752e1e0189daa03150",
+      "size_bytes": 349831168,
+      "role": "onnx-external-data",
+      "of": "models_onnx/_disabled/multimodal_clip.onnx"
+    },
     "models_onnx/deep_efficientnet.labels.json": {
       "sha256": "f9fd2fd19149582044621b05d3527596c1a63867fa314e222c1e6f971ab88e28",
       "size_bytes": 477,
@@ -23,40 +55,8 @@
       "of": "models_onnx/fast_efficientnet.onnx"
     },
     "models_onnx/fast_efficientnet.onnx": {
-      "sha256": "d4a6d36258bb11e02c20050636e5ebb852beaa3c6e24cfbf5ef5ce83f2f36ff0",
-      "size_bytes": 16918252
-    },
-    "models_onnx/fast_path_mobilenetv3.labels.json": {
-      "sha256": "2a2b82c0c6858d76b86e4612566596a230f42f7b6bb9d49c20005c2e1b63cd7c",
-      "size_bytes": 581822,
-      "role": "label-sidecar",
-      "of": "models_onnx/fast_path_mobilenetv3.onnx"
-    },
-    "models_onnx/fast_path_mobilenetv3.onnx": {
-      "sha256": "13f56e5526881f77ed7b6e26a76deca7d3953c4e0e9399dbf54cf312ea2cdd1a",
-      "size_bytes": 259021
-    },
-    "models_onnx/fast_path_mobilenetv3.onnx.data": {
-      "sha256": "9985ed8d73fd56b27522b698de9f743bb7a043f3300cf0fee0a7fbfcd40048ff",
-      "size_bytes": 3681568,
-      "role": "onnx-external-data",
-      "of": "models_onnx/fast_path_mobilenetv3.onnx"
-    },
-    "models_onnx/multimodal_clip.labels.json": {
-      "sha256": "90e6871ba5549dac05f84b62db4d9cdd1f839632176ecc662b9cd02a10edd693",
-      "size_bytes": 795518,
-      "role": "label-sidecar",
-      "of": "models_onnx/multimodal_clip.onnx"
-    },
-    "models_onnx/multimodal_clip.onnx": {
-      "sha256": "e8674df7743ae10c04a4d293718277bbda1c51d391d39fbad1b63e779bfce080",
-      "size_bytes": 913244
-    },
-    "models_onnx/multimodal_clip.onnx.data": {
-      "sha256": "5e24b4f51220eaff600a94a282480874c1fcc8768e951f752e1e0189daa03150",
-      "size_bytes": 349831168,
-      "role": "onnx-external-data",
-      "of": "models_onnx/multimodal_clip.onnx"
+      "sha256": "9209712d9c0058f37f8a02b6d3263be6cf43716c96a61493ffc2654ef223be8f",
+      "size_bytes": 16903006
     },
     "models_onnx/text_distilbert.onnx": {
       "sha256": "b8048b02f55901791bd1d4accc4811abe716fd59c59dad96492cabf11e429780",
@@ -69,14 +69,14 @@
       "of": "models_onnx/text_distilbert.onnx"
     },
     "models_onnx/vit_nsfw.labels.json": {
-      "sha256": "091983dbc3d2386a849f2d31813cb1ed83cf0814fefca2c5865b194757e0ad5c",
-      "size_bytes": 3217630,
+      "sha256": "1832c24eabb8d0fb4222a081b1b4e0033d64d950949c06c57cff779dc1b3f127",
+      "size_bytes": 390,
       "role": "label-sidecar",
       "of": "models_onnx/vit_nsfw.onnx"
     },
     "models_onnx/vit_nsfw.onnx": {
-      "sha256": "e3e3cd15941c587ea76aecdbf59c9429bcd89574a1d33dfa6df3f3770073f9c1",
-      "size_bytes": 859403
+      "sha256": "65dbcd7a2241e1062a362a0d9aba581caa5e6d0990d732f056123f534d004451",
+      "size_bytes": 22453985
     },
     "models_onnx/vit_nsfw.onnx.data": {
       "sha256": "acaf26fb554a095335cf734c4143ad6e5736a81ed373f5ac7ecb5f88684b6e86",

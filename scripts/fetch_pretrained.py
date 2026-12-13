@@ -412,7 +412,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Fetch a license-cleared pretrained NSFW model and export ONNX."
     )
-    parser.add_argument("--model", required=True, choices=sorted(SOURCES))
+    parser.add_argument(
+        "--model",
+        choices=sorted(SOURCES),
+        default=None,
+        help="single source to fetch (omit when using --all)",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="fetch every license-cleared source in SOURCES, in order",
+    )
     parser.add_argument(
         "--output-dir", default=None, help="destination (default: models_onnx/)"
     )
@@ -435,30 +445,46 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[List[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = parse_args(argv)
-    source = resolve(args.model)
-    try:
-        if args.dry_run:
-            license_value, revision = _verified_repo_info(source)
-            print(f"source:  {source.repo_id}")
-            print(f"revision: {revision}")
-            print(f"license: {license_value} (expected {source.expected_license})")
-            print(f"labels:  {source.labels}")
-            print(f"input:   {source.input_size}x{source.input_size}")
-            print(f"target:  models_onnx/{source.artifact}")
-            print(f"note:    {source.note}")
-            return 0
-        artifact, license_value, revision = export_source(
-            source,
-            output_dir=args.output_dir,
-            cache_dir=args.cache_dir,
-            opset=args.opset,
-            fp16=args.fp16,
-            dynamic_batch=not args.static_batch,
-        )
-    except Exception as exc:  # noqa: BLE001
-        logger.error("fetch failed: %s", exc)
+    if args.all == (args.model is not None):
+        print("error: pass exactly one of --model <key> or --all", file=sys.stderr)
+        return 2
+    keys = sorted(SOURCES) if args.all else [args.model]
+    failed = False
+    for key in keys:
+        source = resolve(key)
+        try:
+            if args.dry_run:
+                license_value, revision = _verified_repo_info(source)
+                print(f"source:  {source.repo_id}")
+                print(f"revision: {revision}")
+                print(f"license: {license_value} (expected {source.expected_license})")
+                print(f"labels:  {source.labels}")
+                print(f"input:   {source.input_size}x{source.input_size}")
+                print(f"target:  models_onnx/{source.artifact}")
+                print(f"note:    {source.note}\n")
+                continue
+            artifact, license_value, revision = export_source(
+                source,
+                output_dir=args.output_dir,
+                cache_dir=args.cache_dir,
+                opset=args.opset,
+                fp16=args.fp16,
+                dynamic_batch=not args.static_batch,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.error("fetch failed for %s: %s", key, exc)
+            failed = True
+            if not args.all:
+                return 1
+            continue
+        print(provenance_record(source, artifact, license_value, revision))
+    if failed:
         return 1
-    print(provenance_record(source, artifact, license_value, revision))
+    if args.all and not args.dry_run:
+        logger.info(
+            "all sources exported - next: verify_models.py --write, then "
+            "record each provenance_record() block in docs/MODEL_PROVENANCE.md"
+        )
     return 0
 
 
