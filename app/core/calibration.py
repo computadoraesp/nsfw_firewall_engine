@@ -117,8 +117,8 @@ def expected_calibration_error(
         high = (index + 1) / bins
         # The top bucket is closed so a score of exactly 1.0 is still counted.
         members = [
-            (s, l)
-            for s, l in zip(scores, labels)
+            (s, lbl)
+            for s, lbl in zip(scores, labels)
             if (low <= s < high) or (index == bins - 1 and s == 1.0)
         ]
         if not members:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import html
-from typing import List, Tuple, Optional
+from typing import List, Tuple
 from dataclasses import dataclass
 
 logger = logging.getLogger("nsfw_engine.core.xss_protection")
@@ -108,7 +108,7 @@ class XSSProtector:
                 decoded = unquote(content)
                 if '<script' in decoded.lower() or 'javascript:' in decoded.lower():
                     return True
-            except:
+            except Exception:
                 pass
         
         return False

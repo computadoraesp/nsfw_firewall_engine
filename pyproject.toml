@@ -60,3 +60,9 @@ proto = ["*.proto"]
 [tool.setuptools.data-files]
 config = ["config/*.yaml"]
 models_onnx = ["models_onnx/README.md"]
+
+[tool.ruff.lint]
+# The codebase is written against the classic default rule set; opting into
+# the full catalogue produces ~1.4k pre-existing findings that are style
+# preferences, not defects. Tighten this list deliberately, not wholesale.
+select = ["E4", "E7", "E9", "F"]

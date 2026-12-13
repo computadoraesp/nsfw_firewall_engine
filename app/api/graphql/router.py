@@ -3,10 +3,8 @@
 Simple GraphQL endpoint without heavy dependencies.
 """
 
-import json
 import logging
-from typing import Any, Dict
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 logger = logging.getLogger("nsfw_engine.api.graphql")
@@ -20,7 +18,6 @@ async def graphql_endpoint(request: Request) -> JSONResponse:
     try:
         body = await request.json()
         query = body.get("query", "")
-        variables = body.get("variables", {})
 
         # Parse query (simplified - only basic queries supported)
         if "health" in query:

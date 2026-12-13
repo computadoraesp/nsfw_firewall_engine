@@ -12,7 +12,6 @@ Usage:
 import asyncio
 import json
 import logging
-from typing import Any
 from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
@@ -21,7 +20,7 @@ logger = logging.getLogger(__name__)
 try:
     from mcp.server import Server
     from mcp.server.stdio import stdio_server
-    from mcp.types import Tool, TextContent
+    from mcp.types import TextContent
     MCP_AVAILABLE = True
 except ImportError:
     MCP_AVAILABLE = False
@@ -101,7 +100,7 @@ class NsfwFirewallMCP:
                 config = get_config()
                 engine = NsfwEngine(config)
 
-                image_data = base64.b64decode(image_base64)
+                base64.b64decode(image_base64)
                 result = engine.classify({
                     "content_base64": image_base64,
                     "content_type": "image/jpeg"

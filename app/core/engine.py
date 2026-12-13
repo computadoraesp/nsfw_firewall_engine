@@ -25,7 +25,6 @@ from app.core.cache import PREPROCESS_VERSION, DecisionCache, cache_key, payload
 from app.core.calibration import CalibrationRegistry
 from app.core.config import EngineConfig, get_config
 from app.core.deadline import Deadline, build_deadline
-from app.core.fusion import fuse_scores
 from app.core.metrics import (
     init_tracing,
     record_classification,
@@ -36,7 +35,6 @@ from app.core.metrics import (
 )
 from app.core.onnx_runtime import OnnxSessionManager
 from app.core.policy import PolicyEngine
-from app.core.resilience import DeadLetterQueue, IdempotencyStore
 from app.core.resilience import DeadLetterQueue, IdempotencyStore
 from app.core.security import SecurityContext
 from adapters.registry import describe_all

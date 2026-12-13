@@ -456,7 +456,6 @@ class ResourceExhaustionExploits(unittest.TestCase):
         """
         import app.core.metrics as metrics
 
-        before = metrics.render_latest()
         client = _client()
 
         def request_series():

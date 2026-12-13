@@ -5,7 +5,7 @@ Transfer learning from base models.
 """
 
 import logging
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from dataclasses import dataclass
 from enum import Enum
 

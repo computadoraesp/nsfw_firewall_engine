@@ -1,7 +1,7 @@
 """A/B Testing API schemas."""
 
 from pydantic import BaseModel
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 
 class ABTestConfigRequest(BaseModel):

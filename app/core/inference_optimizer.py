@@ -6,8 +6,6 @@ ONNX Runtime optimizations for faster inference:
 - Memory management
 """
 
-import logging
-from typing import Optional
 import onnxruntime as ort
 
 

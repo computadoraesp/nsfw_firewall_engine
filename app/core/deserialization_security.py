@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import json
 import re
-from typing import Any, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 from dataclasses import dataclass
 from xml.etree import ElementTree
 import yaml

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import socket
 import ipaddress
-from typing import Optional, List, Tuple
+from typing import Optional, List
 from urllib.parse import urlparse
 from dataclasses import dataclass
 

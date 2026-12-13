@@ -25,7 +25,7 @@ from app.api.icap.icap_server import (  # noqa: E402
 from app.core.config import load_config  # noqa: E402
 from app.core.engine import ClassificationResult, NsfwEngine  # noqa: E402
 from app.models.base import MediaType, Verdict  # noqa: E402
-from tests.test_engine import SKIN, make_ppm, solid  # noqa: E402
+from tests.test_engine import SKIN, make_ppm  # noqa: E402
 
 
 class IcapParsingTests(unittest.TestCase):

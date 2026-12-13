@@ -1,7 +1,6 @@
 import io
 import json
 import logging
-import os
 import subprocess
 import sys
 import unittest
@@ -9,7 +8,6 @@ import uuid
 from pathlib import Path
 
 # Import the JSON logger helper
-from utils.logging import get_logger
 
 class TestJsonLogger(unittest.TestCase):
     def test_logger_outputs_valid_json_with_trace_id(self):
@@ -38,7 +36,7 @@ class TestJsonLogger(unittest.TestCase):
         self.assertIn("trace_id", data)
         # Ensure trace_id looks like a UUID
         try:
-            uuid_obj = uuid.UUID(data["trace_id"])
+            uuid.UUID(data["trace_id"])
         except Exception as exc:
             self.fail(f"trace_id is not a valid UUID: {exc}")
 

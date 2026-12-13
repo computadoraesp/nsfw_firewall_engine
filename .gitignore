@@ -29,6 +29,7 @@ __pycache__/
 # Compiled extensions, in case a dependency is ever vendored.
 *.so
 .venv/
+.venv-*/
 venv/
 env/
 ENV/

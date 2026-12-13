@@ -12,10 +12,9 @@ import logging
 import time
 import statistics
 import threading
-from typing import Dict, Any, Optional, List, Tuple
+from typing import Dict, Any, List
 from dataclasses import dataclass
 from enum import Enum
-import numpy as np
 
 logger = logging.getLogger("nsfw_engine.core.shadow_testing")
 

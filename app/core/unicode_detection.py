@@ -19,29 +19,33 @@ logger = logging.getLogger("nsfw_engine.core.unicode_detection")
 # Based on confusable characters that visually resemble ASCII
 HOMOGLYPH_MAP: Dict[str, str] = {
     # Cyrillic homoglyphs
-    '': 'a', '': 'A',  # Cyrillic / -> Latin a/A
-    '': 'e', '': 'E',  # Cyrillic / -> Latin e/E
-    '': 'o', '': 'O',  # Cyrillic / -> Latin o/O
-    '': 'p', '': 'P',  # Cyrillic / -> Latin p/P
-    '': 'c', '': 'C',  # Cyrillic / -> Latin c/C
-    '': 'x', '': 'X',  # Cyrillic / -> Latin x/X
-    '': 'y', '': 'Y',  # Cyrillic / -> Latin y/Y
-    '': 'i', '': 'I',  # Cyrillic / -> Latin i/I
-    '': 'j', '': 'J',  # Cyrillic / -> Latin j/J
-    '': 'k', '': 'K',  # Cyrillic / -> Latin k/K
-    '': 'm', '': 'M',  # Cyrillic / -> Latin m/M
-    '': 'h', '': 'H',  # Cyrillic / -> Latin h/H
-    '': 't', '': 'T',  # Cyrillic / -> Latin t/T
-    '': 'b', '': 'B',  # Cyrillic / -> Latin b/B
-    '': 'r', '': 'r',  # Cyrillic / -> Latin g/G
-    '': 'd', '': 'D',  # Cyrillic / -> Latin d/D
-    '': '3', '': '3',  # Cyrillic / -> Latin 3
-    '': 'n', '': 'N',  # Cyrillic / -> Latin n/N
-    '': 'n', '': 'N',  # Cyrillic / -> Latin n/N
-    '': 'o', '': 'O',  # Cyrillic / -> Latin o/O
-    '': 'e', '': 'E',  # Cyrillic / -> Latin e/E
-    '': 'io', '': 'IO',  # Cyrillic / -> Latin io/IO
-    '': 'ia', '': 'IA',  # Cyrillic / -> Latin ia/IA
+    'а': 'a', 'А': 'A',  # Cyrillic a -> Latin a/A
+    'е': 'e', 'Е': 'E',  # Cyrillic ie -> Latin e/E
+    'ё': 'e', 'Ё': 'E',  # Cyrillic io -> Latin e/E
+    'о': 'o', 'О': 'O',  # Cyrillic o -> Latin o/O
+    'р': 'p', 'Р': 'P',  # Cyrillic er -> Latin p/P
+    'с': 'c', 'С': 'C',  # Cyrillic es -> Latin c/C
+    'у': 'y', 'У': 'Y',  # Cyrillic u -> Latin y/Y
+    'х': 'x', 'Х': 'X',  # Cyrillic kha -> Latin x/X
+    'і': 'i', 'І': 'I',  # Cyrillic Ukrainian i -> Latin i/I
+    'ј': 'j', 'Ј': 'J',  # Cyrillic je -> Latin j/J
+    'к': 'k', 'К': 'K',  # Cyrillic ka -> Latin k/K
+    'м': 'm', 'М': 'M',  # Cyrillic em -> Latin m/M
+    'н': 'h', 'Н': 'H',  # Cyrillic en -> Latin h/H
+    'т': 't', 'Т': 'T',  # Cyrillic te -> Latin t/T
+    'в': 'b', 'В': 'B',  # Cyrillic ve -> Latin b/B
+    'г': 'r', 'Г': 'R',  # Cyrillic ge -> Latin r/R
+    'д': 'd', 'Д': 'D',  # Cyrillic de -> Latin d/D
+    'з': '3', 'З': '3',  # Cyrillic ze -> Latin 3
+    'п': 'n', 'П': 'N',  # Cyrillic pe -> Latin n/N
+    'ь': 'b', 'Ь': 'B',  # Cyrillic soft sign -> Latin b/B
+    'ъ': 'b', 'Ъ': 'B',  # Cyrillic hard sign -> Latin b/B
+    'э': 'e', 'Э': 'E',  # Cyrillic e -> Latin e/E
+    'ф': 'o', 'Ф': 'O',  # Cyrillic ef -> Latin o/O
+    'ѕ': 's', 'Ѕ': 'S',  # Macedonian dze -> Latin s/S
+    'є': 'e', 'Є': 'E',  # Ukrainian ie -> Latin e/E
+    'ї': 'i', 'Ї': 'I',  # Ukrainian yi -> Latin i/I
+    'ґ': 'r', 'Ґ': 'R',  # Ukrainian ghe -> Latin r/R
     
     # Greek homoglyphs
     'α': 'a', 'Α': 'A',  # Greek alpha -> Latin a/A

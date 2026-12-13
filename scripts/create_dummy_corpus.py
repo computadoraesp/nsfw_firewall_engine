@@ -5,7 +5,6 @@ Generate dummy test images for corpus evaluation.
 Creates minimal test images for benchmarking without requiring external datasets.
 """
 
-import os
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -59,9 +58,9 @@ def create_corpus():
         json.dump(labels, f, indent=2)
 
     print(f"Created corpus at {CORPUS_DIR}")
-    print(f"Safe images: 10")
-    print(f"NSFW images: 5")
-    print(f"Labels: labels.json")
+    print("Safe images: 10")
+    print("NSFW images: 5")
+    print("Labels: labels.json")
 
 if __name__ == "__main__":
     create_corpus()

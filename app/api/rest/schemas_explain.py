@@ -1,7 +1,7 @@
 """Explainability response schema."""
 
 from pydantic import BaseModel
-from typing import Dict, Any, Optional
+from typing import Dict, Optional
 
 
 class ExplainabilityResponse(BaseModel):

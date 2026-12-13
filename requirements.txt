@@ -6,25 +6,34 @@
 # =============================================================================
 
 # --- Runtime core -----------------------------------------------------------
-fastapi==0.115.6
+# fastapi 0.168 is the first line that accepts starlette 1.x; starlette 0.41.x
+# carries PYSEC-2026-1941/1942/2280/2281/248/249/161 and cannot be fixed while
+# staying on fastapi 0.115.x (which caps starlette <0.42).
+fastapi==0.168.0
+starlette==1.10.0
 uvicorn[standard]==0.34.0
-pydantic==2.10.4
-pydantic-settings==2.7.0
+pydantic==2.13.4
+pydantic-settings==2.14.2
 PyYAML==6.0.2
-numpy==2.2.1
+numpy==2.4.6
 
 # --- Inference --------------------------------------------------------------
 # CPU runtime is the portable default on every supported platform. For GPU or
 # Intel acceleration, replace this line with the matching provider package.
-onnxruntime==1.20.1
-# onnxruntime-gpu==1.20.1      ; CUDA 12 (GPU deployments)
-# onnxruntime-openvino==1.20.0 ; Intel CPU/iGPU deployments
-onnx==1.17.0
+onnxruntime==1.31.0
+# onnxruntime-gpu==1.31.0      ; CUDA 12 (GPU deployments)
+# onnxruntime-openvino==1.31.0 ; Intel CPU/iGPU deployments
+# onnx 1.22 clears the PYSEC-2026-104/2240/2241/2239/2689/3587/3876 and
+# CVE-2026-1159xx batch against 1.17.0, while still accepting protobuf 5.x
+# (onnx >=1.23 pulls onnx-ir/onnxscript, which require protobuf>=6 and conflict
+# with grpcio 1.69's protobuf<6 cap).
+onnx==1.22.0
 
 # --- gRPC transport ---------------------------------------------------------
 grpcio==1.69.0
 grpcio-tools==1.69.0
-protobuf==5.29.2
+# 5.29.6 is the last 5.x fixing PYSEC-2026-1805/1806; grpcio 1.69 accepts <6.
+protobuf==5.29.6
 
 # --- Observability (optional; metrics.py has a built-in fallback) ------------
 prometheus-client==0.21.1
@@ -36,7 +45,9 @@ prometheus-client==0.21.1
 # magic-number table that cannot classify plain text. The Dockerfile installs
 # both, and `Python -m app.main` refuses to boot in production without them.
 Python-magic==0.4.27
-pillow==11.1.0
+# 13.0.0 is the first release clearing the full PYSEC-2026-22xx/34xx/43xx and
+# CVE-2026-112xxx/966xx batch against 11.1.0.
+pillow==13.0.0
 
 # --- Image decoding ----------------------------------------------------------
 # opencv-Python-headless gives a faster, SIMD decoder than Pillow and is what

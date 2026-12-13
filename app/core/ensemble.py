@@ -7,10 +7,9 @@ Supports majority voting, weighted averaging, and stacking with meta-model.
 import logging
 import statistics
 import threading
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from dataclasses import dataclass
 from enum import Enum
-import numpy as np
 
 logger = logging.getLogger("nsfw_engine.core.ensemble")
 

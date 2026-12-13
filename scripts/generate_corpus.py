@@ -7,7 +7,6 @@ images following the corpus structure.
 
 import json
 from pathlib import Path
-from typing import Dict
 
 CORPUS_DIR = Path(__file__).parent.parent / "benchmarks" / "corpus"
 LABELS_FILE = CORPUS_DIR / "labels.json"

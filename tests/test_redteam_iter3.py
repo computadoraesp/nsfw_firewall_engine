@@ -24,10 +24,6 @@ from pathlib import Path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from tests.test_redteam import (  # noqa: E402
-    OWN_TENANT,
-    VALID_KEY,
-    AsgiClient,
-    _auth,
     _client,
 )
 

@@ -19,10 +19,7 @@ ATTACK VECTORS TESTED:
 
 import asyncio
 import base64
-import hashlib
-import sys
 import time
-from typing import List
 import httpx
 
 # Test configuration
@@ -246,7 +243,6 @@ class SecurityStressTest:
 
         # Create a very long URL to test ReDoS protection
         long_url = "https://" + "a" * 5000 + ".example.com/p"
-        short_url = "https://" + "a" * 3000 + ".example.com/p"  # Should be truncated
 
         payload = {
             "content_base64": base64.b64encode(b"test").decode(),
@@ -257,7 +253,7 @@ class SecurityStressTest:
 
         try:
             start = time.time()
-            response = await self.client.post(
+            await self.client.post(
                 f"{self.base_url}/v1/inspect",
                 json=payload,
                 headers=self.get_headers()
@@ -415,7 +411,7 @@ class SecurityStressTest:
                 p["request_id"] = f"dlq-test-{i}"
                 tasks.append(self.client.post(f"{self.base_url}/v1/inspect", json=p, headers=headers))
 
-            responses = await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, return_exceptions=True)
 
             # Check if server is still responsive
             test_response = await self.client.get(f"{self.base_url}/health")
@@ -464,7 +460,7 @@ class SecurityStressTest:
                 p["request_id"] = f"ip-flood-{i}"
                 tasks.append(self.client.post(f"{self.base_url}/v1/inspect", json=p, headers=headers))
 
-            responses = await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, return_exceptions=True)
 
             # Check if server is still responsive (should not OOM)
             test_response = await self.client.get(f"{self.base_url}/health")
@@ -616,27 +612,6 @@ class SecurityStressTest:
         await self.test_audit_injection()
 
         # Print summary
-        self.print_summary()
-            print(f"[WARN] Could not verify API key: {e}")
-
-        tests = [
-            self.test_fail_open_bypass,
-            self.test_auth_bypass,
-            self.test_rate_limit_bypass,
-            self.test_batch_abuse,
-            self.test_redos_attack,
-            self.test_cache_poisoning,
-            self.test_decompression_bomb,
-            self.test_memory_exhaustion,
-            self.test_dlq_flood,
-        ]
-
-        for test in tests:
-            try:
-                await test()
-            except Exception as e:
-                print(f"Test failed with exception: {e}")
-
         await self.print_summary()
 
     async def print_summary(self):

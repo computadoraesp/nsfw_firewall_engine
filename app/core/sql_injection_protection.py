@@ -125,7 +125,7 @@ class SQLInjectionProtector:
             # Remove any non-numeric characters except decimal point and minus
             cleaned = re.sub(r'[^0-9.\-]', '', input_str)
             return float(cleaned)
-        except:
+        except Exception:
             return None
     
     def _sanitize_boolean_input(self, input_str: str) -> Optional[bool]:

@@ -5,7 +5,7 @@ Uses gradient-based attention and feature importance.
 """
 
 import numpy as np
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional
 
 
 class ExplainabilityEngine:

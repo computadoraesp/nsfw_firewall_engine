@@ -146,7 +146,20 @@ class VersionedApiTests(unittest.TestCase):
 
     # -- wiring (§20) --------------------------------------------------------
     def test_every_v1_endpoint_is_registered(self):
-        paths = {getattr(route, "path", "") for route in self.app.routes}
+        def iter_routes(routes):
+            # Starlette >=1.10 keeps include_router() entries lazy as
+            # _IncludedRouter wrappers; unwrap them to reach APIRoutes.
+            for route in routes:
+                inner = getattr(route, "original_router", None)
+                if inner is not None:
+                    yield from iter_routes(inner.routes)
+                else:
+                    yield route
+
+        paths = {
+            getattr(route, "path", "")
+            for route in iter_routes(self.app.routes)
+        }
         for path in (
             "/v1/inspect",
             "/v1/classify",

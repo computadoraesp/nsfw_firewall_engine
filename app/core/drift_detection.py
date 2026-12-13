@@ -11,7 +11,6 @@ import threading
 from typing import Dict, Any, List, Optional
 from dataclasses import dataclass
 from enum import Enum
-import statistics
 
 logger = logging.getLogger("nsfw_engine.core.drift_detection")
 

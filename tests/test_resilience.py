@@ -479,7 +479,17 @@ class EntrypointTests(unittest.TestCase):
     def test_entrypoint_serves_the_v1_contract(self):
         import app.main as entrypoint
 
-        paths = {getattr(r, "path", "") for r in entrypoint.get_app().routes}
+        def iter_routes(routes):
+            # Starlette >=1.10 keeps include_router() entries lazy as
+            # _IncludedRouter wrappers; unwrap them to reach APIRoutes.
+            for route in routes:
+                inner = getattr(route, "original_router", None)
+                if inner is not None:
+                    yield from iter_routes(inner.routes)
+                else:
+                    yield route
+
+        paths = {getattr(r, "path", "") for r in iter_routes(entrypoint.get_app().routes)}
         for path in ("/v1/inspect", "/v1/batch", "/v1/models", "/v1/policies"):
             self.assertIn(path, paths)
 

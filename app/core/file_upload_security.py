@@ -5,10 +5,9 @@ from __future__ import annotations
 import logging
 import hashlib
 import mimetypes
-import io
 import os
 import re
-from typing import Optional, List, Tuple, BinaryIO
+from typing import Optional, List, Tuple
 from dataclasses import dataclass
 from enum import Enum
 
@@ -95,7 +94,6 @@ class FileUploadSecurity:
     
     def _detect_file_type_by_extension(self, filename: str) -> Optional[str]:
         """Detect file type using extension."""
-        ext = os.path.splitext(filename)[1].lower()
         mime_type, _ = mimetypes.guess_type(filename)
         return mime_type
     
@@ -208,7 +206,7 @@ class FileUploadSecurity:
                 return True
         return False
     
-    def scan_for_malware(self, data: bytes) -> Tuple[bool, List[str]]
+    def scan_for_malware(self, data: bytes) -> Tuple[bool, List[str]]:
         """Scan file for malware (placeholder for ClamAV integration)."""
         threats = []
         

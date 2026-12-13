@@ -430,7 +430,6 @@ class PrepareForQuantizationTests(unittest.TestCase):
     """
 
     def _model(self, with_value_info):
-        import onnx
         from onnx import TensorProto, helper
 
         node = helper.make_node("Identity", ["x"], ["y"])
@@ -908,7 +907,6 @@ class PrometheusBackendRecordingTests(unittest.TestCase):
         self.assertIn('path="FAST"', rendered)
 
     def test_unknown_metric_raises_instead_of_vanishing(self):
-        from app.core.metrics import _PrometheusBackend
 
         backend = self._backend()
         with self.assertRaises(KeyError):

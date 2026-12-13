@@ -61,8 +61,8 @@ def report(store: ShadowSampleStore) -> dict:
         )
         return payload
 
-    positives = [s for s, l in zip(scores, labels) if l]
-    negatives = [s for s, l in zip(scores, labels) if not l]
+    positives = [s for s, lbl in zip(scores, labels) if lbl]
+    negatives = [s for s, lbl in zip(scores, labels) if not lbl]
     payload["score"] = {
         "positive": _describe(positives),
         "negative": _describe(negatives),
@@ -104,8 +104,8 @@ def fit_threshold(
     Capping false positives is worth some recall, because a firewall that blocks
     ordinary images gets switched off.
     """
-    positives = [s for s, l in zip(scores, labels) if l]
-    negatives = [s for s, l in zip(scores, labels) if not l]
+    positives = [s for s, lbl in zip(scores, labels) if lbl]
+    negatives = [s for s, lbl in zip(scores, labels) if not lbl]
     if not positives or not negatives:
         raise ValueError(
             "a threshold cannot be fitted from one class: need at least one "
@@ -122,10 +122,10 @@ def fit_threshold(
     threshold = math.nextafter(negatives[allowed], math.inf)
 
     predicted = [s >= threshold for s in scores]
-    tp = sum(1 for p, l in zip(predicted, labels) if p and l)
-    fp = sum(1 for p, l in zip(predicted, labels) if p and not l)
-    fn = sum(1 for p, l in zip(predicted, labels) if not p and l)
-    tn = sum(1 for p, l in zip(predicted, labels) if not p and not l)
+    tp = sum(1 for p, lbl in zip(predicted, labels) if p and lbl)
+    fp = sum(1 for p, lbl in zip(predicted, labels) if p and not lbl)
+    fn = sum(1 for p, lbl in zip(predicted, labels) if not p and lbl)
+    tn = sum(1 for p, lbl in zip(predicted, labels) if not p and not lbl)
     precision = tp / (tp + fp) if (tp + fp) else None
     recall = tp / (tp + fn) if (tp + fn) else None
     return {

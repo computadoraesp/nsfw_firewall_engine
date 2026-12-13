@@ -28,7 +28,6 @@ from app.core.engine import NsfwEngine  # noqa: E402
 from app.core.preprocessor import Preprocessor, PreprocessingError  # noqa: E402
 from app.models.base import DecisionPath, MediaType, Verdict  # noqa: E402
 from app.services.text_analyzer import TextAnalyzer  # noqa: E402
-from app.services.video_pipeline import VideoPipeline  # noqa: E402
 
 
 def make_ppm(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
@@ -55,7 +54,7 @@ class ConfigTests(unittest.TestCase):
         self.assertGreater(config.thresholds.fast_path.hard_nsfw, 0.0)
         self.assertEqual(config.timeouts.fast_path_ms, 10)
         self.assertEqual(config.paths.deep_path_model, "models_onnx/vit_nsfw.onnx")
-        self.assertEqual(config.preprocessing.deep_path_resize, (224, 224))
+        self.assertEqual(config.preprocessing.deep_path_resize, (384, 384))
 
     def test_model_path_is_absolute(self):
         config = load_config()

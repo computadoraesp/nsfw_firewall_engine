@@ -1,7 +1,5 @@
 import time
-import hmac
 from fastapi import Request, HTTPException, status
-from typing import Optional
 from collections import OrderedDict
 
 # Simple in‑memory token bucket per IP address.

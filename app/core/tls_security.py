@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import ssl
 import hashlib
-from typing import Optional, Set, Dict
+from typing import Set, Dict
 from dataclasses import dataclass
 
 logger = logging.getLogger("nsfw_engine.core.tls_security")
@@ -46,7 +46,7 @@ class CertificatePinningValidator:
             if is_spki:
                 # Extract SPKI (Subject Public Key Info)
                 # This is a simplified version - in production use cryptography library
-                cert = ssl.DER_cert_to_PEM_cert(cert_der.decode('ascii'))
+                ssl.DER_cert_to_PEM_cert(cert_der.decode('ascii'))
                 # For now, use certificate hash as fallback
                 return hashlib.sha256(cert_der).hexdigest()
             else:

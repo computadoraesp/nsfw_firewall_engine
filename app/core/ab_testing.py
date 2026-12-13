@@ -6,7 +6,7 @@ Routes a percentage of traffic to shadow model and compares results.
 
 import logging
 import random
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, Any, Optional
 from dataclasses import dataclass
 from enum import Enum
 

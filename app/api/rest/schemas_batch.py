@@ -1,7 +1,7 @@
 """Batch Processing API schemas."""
 
 from pydantic import BaseModel
-from typing import List, Dict, Any
+from typing import List
 from app.api.rest.schemas import ClassifyResponse
 
 

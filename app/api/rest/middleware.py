@@ -2,7 +2,7 @@
 
 import uuid
 import logging
-from fastapi import Request, Response
+from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
@@ -10,7 +10,7 @@ from app.core.xss_protection import analyze_xss
 from app.core.dns_security import validate_url_dns
 from app.core.crowdsec import is_ip_blocked, report_alert
 from app.core.ssrf_protection import validate_url_ssrf
-from app.core.model_extraction_protection import check_rate_limit, detect_extraction_attack
+from app.core.model_extraction_protection import check_rate_limit
 from app.core.csrf_protection import validate_csrf_request
 from app.core.rce_protection import analyze_rce
 from app.core.path_traversal_protection import validate_path

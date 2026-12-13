@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import httpx
-from typing import Optional, List, Dict
+from typing import Optional, Dict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 

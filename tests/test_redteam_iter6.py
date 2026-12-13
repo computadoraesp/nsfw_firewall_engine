@@ -135,7 +135,7 @@ class RedisCacheExploits(unittest.TestCase):
         for i in range(20):
             store.put(f"k{i}", {"verdict": "SFW"})
 
-        indexed = set(client.lrange(f"nsfw:decision:index", 0, -1))
+        indexed = set(client.lrange("nsfw:decision:index", 0, -1))
         stored = set(client.data)
         orphans = stored - indexed
         self.assertEqual(

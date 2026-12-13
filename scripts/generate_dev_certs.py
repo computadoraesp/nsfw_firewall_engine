@@ -2,7 +2,7 @@
 DO NOT use these certificates in production!
 """
 
-import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -41,7 +41,6 @@ subprocess.run([
 
 # Copy cert as CA for self-signed setup
 print("[3/3] Copying certificate as CA...")
-import shutil
 shutil.copy(CERT_FILE, CA_FILE)
 
 print()

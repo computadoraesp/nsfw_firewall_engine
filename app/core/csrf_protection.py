@@ -182,7 +182,7 @@ def validate_csrf_request(request: Request) -> Tuple[bool, Optional[str]]:
         try:
             form_data = request.state.form_data
             token = form_data.get("csrf_token", "")
-        except:
+        except Exception:
             pass
     
     if not token:

@@ -109,7 +109,8 @@ paths:
 # -----------------------------------------------------------------------------
 preprocessing:
   fast_path_resize: [224, 224]
-  deep_path_resize: [224, 224]
+  # vit_nsfw.onnx is the Marqo 384px ViT; the sidecar pins the same size.
+  deep_path_resize: [384, 384]
   multimodal_resize: [224, 224]
   mean: [0.485, 0.456, 0.406]
   std: [0.229, 0.224, 0.225]

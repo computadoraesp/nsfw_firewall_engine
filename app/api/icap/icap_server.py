@@ -337,7 +337,7 @@ def build_error_response(service_tag: str, code: int, reason: str) -> bytes:
         for h in [
             f"ICAP/1.0 {code} {reason}",
             f"Server: {service_tag}",
-            f"Encapsulated: opt-body=0",
+            "Encapsulated: opt-body=0",
             "",
         ]
     )
@@ -443,7 +443,7 @@ class IcapRequestHandler(socketserver.StreamRequestHandler):
             logger.warning("ICAP parse error from %s: %s", self.client_address, exc)
             self._write(build_error_response(service_tag, 400, "Bad Request"))
             return
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             logger.exception("ICAP read failure from %s", self.client_address)
             self._write(build_error_response(service_tag, 500, "Server Error"))
             return
@@ -459,7 +459,7 @@ class IcapRequestHandler(socketserver.StreamRequestHandler):
 
         try:
             result = self._classify(request)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             logger.exception("classification failure")
             self._write(build_error_response(service_tag, 500, "Server Error"))
             return

@@ -23,9 +23,8 @@ import re
 import time
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from .dependencies import enforce_ip_rate_limit
 from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.concurrency import run_in_threadpool
@@ -53,7 +52,7 @@ from app.api.rest.schemas_ab import ABTestConfigRequest, ABTestStatisticsRespons
 from app.api.rest.schemas_shadow import ShadowTestConfigRequest, ShadowTestStatisticsResponse, ShadowTestComparisonResponse
 from app.api.rest.schemas_drift import DriftMetricsRequest, DriftStatusResponse
 from app.api.rest.schemas_versioning import ModelVersionRequest, ModelVersionResponse
-from app.api.rest.schemas_ensemble import EnsembleConfigRequest, EnsembleResultResponse
+from app.api.rest.schemas_ensemble import EnsembleConfigRequest
 from app.api.rest.schemas_batch import BatchClassifyRequest, BatchClassifyResponse
 from app.core.engine import ClassificationResult, NsfwEngine
 from app.core.metrics import (
@@ -68,7 +67,7 @@ from app.core.metrics import (
     set_startup_time,
     set_tenant_pseudonymisation,
 )
-from app.core.config import get_config
+from app.core.config import EngineConfig, get_config
 from app.core.security import (
     AuthenticationError,
     AuthorizationError,
@@ -130,6 +129,7 @@ def enforce_rate_limit(
     request: Request,
     security: SecurityContext = Depends(get_security),
     limiter: Optional[RateLimiter] = Depends(get_rate_limiter),
+    config: EngineConfig = Depends(get_config),
 ) -> Principal:
     """Authenticate **and** throttle the caller (§17).
 
@@ -142,7 +142,7 @@ def enforce_rate_limit(
     allow. Failing open under load would be indistinguishable from a working
     filter to the client, which is the policy bypass §38 warns about.
     """
-    principal = _authenticate(request, security, Permission.CLASSIFY)
+    principal = _authenticate(request, security, Permission.CLASSIFY, config)
     if limiter is None:
         return principal
     # SECURITY: Include client IP in rate limiter key to prevent bypass when auth is disabled
@@ -173,12 +173,14 @@ enforce_rate_limit.__nsfw_permission__ = Permission.CLASSIFY.value  # type: igno
 
 
 def _authenticate(
-    request: Request, security: SecurityContext, permission: Permission
+    request: Request,
+    security: SecurityContext,
+    permission: Permission,
+    config: EngineConfig,
 ) -> Principal:
     """Authenticate the caller and check *permission*, mapping errors to HTTP."""
     # SECURITY: Validate Origin header for CSRF protection
     origin = request.headers.get("origin", "")
-    referer = request.headers.get("referer", "")
     if origin and config.engine.environment == "production":
         allowed_origins = getattr(config.security, "cors_origins", ["*"])
         if allowed_origins != ["*"] and origin not in allowed_origins:
@@ -257,8 +259,9 @@ def require(permission: Permission):
     def dependency(
         request: Request,
         security: SecurityContext = Depends(get_security),
+        config: EngineConfig = Depends(get_config),
     ) -> Principal:
-        return _authenticate(request, security, permission)
+        return _authenticate(request, security, permission, config)
 
     # Marker used by tests/ops tooling to identify protected routes without
     # guessing from the dependency list.
@@ -717,7 +720,6 @@ async def configure_ab_test(
         test_duration_hours=config.test_duration_hours,
         min_samples=config.min_samples
     )
-    ab_engine = ABTestingEngine(test_config)
     # In a real implementation, this would store the config globally
     return {"status": "configured", "config": test_config.__dict__}
 
@@ -774,10 +776,6 @@ async def configure_shadow_test(
     principal: Principal = Depends(require(Permission.MANAGE_POLICY)),
 ) -> dict:
     """Configure shadow test parameters."""
-    shadow_engine = ShadowTestingEngine(
-        shadow_model_id=config.shadow_model_id,
-        primary_model_id=config.primary_model_id
-    )
     return {"status": "configured", "config": config.dict()}
 
 
@@ -998,6 +996,7 @@ async def get_ensemble_stats(
 async def classify_batch(
     payload: BatchClassifyRequest,
     request: Request,
+    engine: NsfwEngine = Depends(get_engine),
     security: SecurityContext = Depends(get_security),
     principal: Principal = Depends(require(Permission.CLASSIFY)),
 ) -> BatchClassifyResponse:
@@ -1021,7 +1020,7 @@ async def classify_batch(
             )
             results.append(to_response(result))
             successful += 1
-        except Exception as exc:
+        except Exception:
             logger.exception("batch classification failed for one image")
             failed += 1
 
@@ -1044,8 +1043,6 @@ def create_app(
     engine: Optional[NsfwEngine] = None, config: Optional["EngineConfig"] = None
 ) -> "FastAPI":
     """Build a FastAPI application wired to a :class:`NsfwEngine` instance."""
-    from fastapi import FastAPI  # imported lazily to keep module import light
-
     if config is None and engine is not None:
         config = engine.config
     if config is None:

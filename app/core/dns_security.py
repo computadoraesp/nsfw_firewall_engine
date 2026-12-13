@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import logging
 import socket
-import struct
-import random
 import threading
 from typing import List, Tuple, Optional, Dict
 from dataclasses import dataclass
@@ -75,7 +73,7 @@ class DNSValidator:
                 return True
             
             return False
-        except:
+        except Exception:
             return False
     
     def _is_suspicious_domain(self, hostname: str) -> bool:

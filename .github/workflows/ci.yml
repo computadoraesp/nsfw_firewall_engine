@@ -28,7 +28,7 @@ jobs:
         run: pip-audit --progress-spinner off
 
       - name: Lint with ruff
-        run: ruff .
+        run: ruff check .
 
       - name: Lint with flake8
         run: flake8 .

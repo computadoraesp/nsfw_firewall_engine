@@ -159,7 +159,6 @@ class SecretStorageTests(unittest.TestCase):
 
     def test_committed_config_provisions_no_working_credential(self):
         """No shipped key may be derivable from the repository."""
-        import hashlib
         import pathlib
 
         from app.core.config import load_config

@@ -66,7 +66,6 @@ from app.core.metrics import record_dead_letter, record_enforcement
 from app.models.base import MediaType
 from app.core.request_context import context_from_headers
 from app.core.security import Permission, Principal, Role, SecurityContext
-from app.services.content_inspector import inspect_payload
 
 logger = logging.getLogger("nsfw_engine.api.rest.v1")
 

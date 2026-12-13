@@ -13,9 +13,7 @@ Usage:
 """
 
 import hashlib
-import json
 import secrets
-import sys
 from pathlib import Path
 
 # Constants

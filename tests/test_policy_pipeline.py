@@ -640,7 +640,21 @@ class RestSurfaceTests(unittest.TestCase):
     def test_routes_are_registered(self):
         from app.api.rest.router import create_app
 
-        paths = {route.path for route in create_app().routes if hasattr(route, "path")}
+        def iter_routes(routes):
+            # Starlette >=1.10 keeps include_router() entries lazy as
+            # _IncludedRouter wrappers; unwrap them to reach APIRoutes.
+            for route in routes:
+                inner = getattr(route, "original_router", None)
+                if inner is not None:
+                    yield from iter_routes(inner.routes)
+                else:
+                    yield route
+
+        paths = {
+            route.path
+            for route in iter_routes(create_app().routes)
+            if hasattr(route, "path")
+        }
         for expected in ("/health", "/metrics", "/enforce", "/classify"):
             self.assertIn(expected, paths)
 

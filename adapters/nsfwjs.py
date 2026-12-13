@@ -14,7 +14,7 @@ human‑readable keys.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Dict
 
 from nsfw_firewall_engine.models.onnx_session import manager as onnx_manager
 
